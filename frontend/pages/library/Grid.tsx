@@ -8,7 +8,7 @@ import { avatarUrl, formatLastPlayed, navigate, ROUTES } from '../../core/steam'
 import { formatBigHours, Game, keyOf, loadOwners, Owner } from './data';
 import { useArt } from '../../core/art';
 import { useAlbumCover } from '../../features/music';
-import { Dot, IconCheck, IconCopies, PlayButton } from './ui';
+import { Dot, IconCheck, IconCopies, PlayButton, UPDATE_TEXT, UpdateBadge } from './ui';
 import { openGameMenu } from './menu';
 import { isShortcut, useGameSize } from '../game/data';
 
@@ -34,6 +34,13 @@ function Cover({ g }: { g: Game }) {
 		</span>
 	);
 }
+
+/**
+ * Temps de survol avant que la tuile s'agrandisse (0,8 s : un clic ouvre le jeu sans attendre, et un simple passage
+ * du curseur pendant le défilement ne déclenche rien).
+ * Le focus au clavier reste immédiat.
+ */
+const HOVER_MS = 800;
 
 /** Petite photo de profil d'un propriétaire (contour à sa couleur), point coloré si la photo manque. */
 function OwnerFace({ o }: { o: Owner }) {
@@ -136,7 +143,8 @@ function TilePanel({ g, maxMins, onOpen }: { g: Game; maxMins: number; onOpen: (
 					</span>
 				)}
 				<span className="spl-pactions">
-					<PlayButton g={g} compact style={{ flex: 1, minWidth: 0, height: 32, padding: '0 10px', fontSize: 13, gap: 6 }} />
+					{/* Marges serrées : « Mettre à jour » (81 px de texte) doit tenir à côté de « Fiche » dans une tuile de 150 px */}
+					<PlayButton g={g} compact style={{ flex: 1, minWidth: 0, height: 32, padding: '0 6px', fontSize: 13, gap: 6 }} />
 					<button
 						type="button"
 						className="sp-btn"
@@ -145,7 +153,7 @@ function TilePanel({ g, maxMins, onOpen }: { g: Game; maxMins: number; onOpen: (
 							e.stopPropagation();
 							onOpen();
 						}}
-						style={{ flex: 'none', height: 32, padding: '0 9px', fontSize: 13 }}
+						style={{ flex: 'none', height: 32, padding: '0 7px', fontSize: 13 }}
 					>
 						Fiche
 					</button>
@@ -173,13 +181,34 @@ function setHovered(el: HTMLElement) {
 	hovered = el;
 	el.classList.add('spl-hov');
 }
+// Survol en attente (une seule tuile à la fois) : la classe n'est posée qu'après HOVER_MS de présence du curseur
+let pending: { el: HTMLElement; t: any } | null = null;
+function cancelPending(el?: HTMLElement) {
+	if (pending && (!el || pending.el === el)) {
+		clearTimeout(pending.t);
+		pending = null;
+	}
+}
+function hoverSoon(el: HTMLElement) {
+	if (el.classList.contains('spl-hov') || pending?.el === el) return;
+	cancelPending();
+	pending = {
+		el,
+		t: setTimeout(() => {
+			pending = null;
+			if (el.isConnected) setHovered(el);
+		}, HOVER_MS),
+	};
+}
 function unhover(el: HTMLElement) {
+	cancelPending(el);
 	el.classList.remove('spl-hov');
 	if (hovered === el) hovered = null;
 }
 /** Le défilement referme la tuile agrandie (appelé par la page au défilement). */
 export function collapseHovered() {
 	scrolledAt = performance.now();
+	cancelPending();
 	if (hovered) unhover(hovered);
 }
 
@@ -187,45 +216,47 @@ type TileProps = { g: Game; maxMins: number; under: boolean; onChanged: () => vo
 
 export const Tile = memo(function Tile({ g, maxMins, under, onChanged }: TileProps) {
 	const [armed, setArmed] = useState(false);
-	// Carte de survol montée seulement si le curseur se pose sur la tuile (elle n'apparaît qu'après 0,27 s) : pendant un
+	// Carte de survol montée seulement si le curseur reste sur la tuile (elle n'apparaît qu'après HOVER_MS) : pendant un
 	// défilement à la molette, les tuiles qui passent sous le curseur ne montent plus rien (mises en page en rafale, saccades).
 	const timer = useRef<any>(0);
 	const arm = () => {
 		clearTimeout(timer.current);
+		timer.current = 0;
 		if (!armed) setArmed(true);
 	};
+	// Carte montée 200 ms avant l'agrandissement, pour qu'elle soit prête (et cachée) quand la classe arrive
 	const armSoon = () => {
-		if (armed) return;
-		clearTimeout(timer.current);
-		timer.current = setTimeout(arm, 150);
+		if (armed || timer.current) return;
+		timer.current = setTimeout(arm, HOVER_MS - 200);
 	};
 	useEffect(() => () => clearTimeout(timer.current), []);
-	// Vrai mouvement de souris (position à l'écran changée) : la tuile passe en survol. Les évènements que Chromium simule
-	// pendant un défilement gardent la même position : ignorés.
+	// Vrai mouvement de souris (position à l'écran changée) : la tuile passera en survol après HOVER_MS. Les évènements
+	// que Chromium simule pendant un défilement gardent la même position : ignorés.
 	const onPointer = (e: any) => {
 		if (!realMove(e)) return;
 		const el = e.currentTarget as HTMLElement;
 		if (!el.classList.contains('spl-hov')) {
-			setHovered(el);
+			hoverSoon(el);
 			armSoon();
 		}
 	};
 	const onLeave = (e: any) => {
 		clearTimeout(timer.current);
+		timer.current = 0;
 		unhover(e.currentTarget as HTMLElement);
 	};
 	const open = () => navigate(ROUTES.app(g.appid));
 	return (
 		<div className="spl-tile" onMouseEnter={onPointer} onMouseMove={onPointer} onMouseLeave={onLeave} onFocus={arm} onContextMenu={(e) => openGameMenu(e, g, onChanged)}>
 			<div className="spl-tcard">
-				<button type="button" className="spl-hit" aria-label={`${g.name}${under ? '' : `, ${formatBigHours(g.mins)} de jeu`}${g.copies > 1 ? `, ${g.copies} copies dans la famille` : ''}`} onClick={open}>
+				<button type="button" className="spl-hit" aria-label={`${g.name}${g.update ? `, ${UPDATE_TEXT[g.update].detail}` : ''}${under ? '' : `, ${formatBigHours(g.mins)} de jeu`}${g.copies > 1 ? `, ${g.copies} copies dans la famille` : ''}`} onClick={open}>
 					<span className="spl-cover" data-sp-appid={g.appid} data-sp-kind="tile">
 						<Cover g={g} />
+						{g.update && <UpdateBadge state={g.update} className="spl-update" iconSize={12} />}
 					</span>
 					{under && (
 						<span className="spl-meta">
 							<span className="spl-name">{g.name}</span>
-							<Progress mins={g.mins} max={maxMins} />
 							<span className="spl-sub">
 								<span style={{ flex: 'none' }}>{g.mins ? formatBigHours(g.mins) : 'Jamais lancé'}</span>
 								{(g.lender || g.copies > 1) && (
@@ -280,7 +311,10 @@ export function AlbumTile({ g }: { g: Game }) {
 const H = '.spl-tile.spl-hov';
 const F = '.spl-tile:has(:focus-visible)';
 const both = (sel: string) => `${H} ${sel},${F} ${sel}`;
-const DELAY = '.27s';
+// L'attente du survol (HOVER_MS) est en JavaScript : la classe .spl-hov n'est posée qu'une fois le délai écoulé. Un
+// transition-delay CSS faisait préparer l'agrandissement par Chromium dès l'arrivée du curseur (tuile floue tout de
+// suite), et la carte d'infos, montée plus tard, comptait son délai depuis son montage (elle arrivait après la tuile).
+const DELAY = '0s';
 
 /** Feuille propre à la page (états :hover impossibles en style inline). */
 export const LIBRARY_CSS = `
@@ -300,6 +334,13 @@ ${F} .spl-tcard{transform:scale(1.07);}
 .spl-cover .spl-cw-bg{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(18px) brightness(.55);}
 .spl-cover .spl-cw-fg{position:relative;width:100%;height:auto;object-fit:contain;box-shadow:0 8px 24px rgba(0,0,0,.45);}
 .spl-cover-fallback{display:flex;align-items:flex-end;width:100%;height:100%;padding:14px;font-weight:800;font-size:14px;color:var(--sp-muted);background:var(--sp-surface2);}
+/* Pastille de mise à jour : seule information posée sur une jaquette, en haut à gauche, lisible sur n'importe quelle image */
+.spl-update{position:absolute;top:7px;left:7px;z-index:1;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 14px);height:21px;padding:0 8px 0 6px;border-radius:11px;background:var(--sp-accent);color:var(--sp-accent-ink);font-size:11px;font-weight:800;line-height:1;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.5);}
+.spl-update svg{flex:none;}
+.spl-update-label{overflow:hidden;text-overflow:ellipsis;}
+.spl-update--running svg{animation:spl-update-arrow 1.4s cubic-bezier(.45,0,.55,1) infinite;}
+@keyframes spl-update-arrow{0%,100%{transform:translateY(-1.5px);opacity:1;}50%{transform:translateY(1.5px);opacity:.55;}}
+@media (prefers-reduced-motion:reduce){.spl-update--running svg{animation:none;}}
 .spl-hit:focus-visible .spl-cover{outline-color:var(--sp-accent);}
 .spl-oled .spl-cover{outline-color:var(--sp-line);outline-width:1px;}
 .spl-meta{display:flex;flex-direction:column;gap:7px;padding:0 2px;min-width:0;transition:opacity .12s ease 0s;}
@@ -330,7 +371,7 @@ ${both('.spl-surface')}{opacity:1;}
 ${H} .spl-surface{transition-delay:${DELAY};}
 .spl-panel-in{display:flex;flex-direction:column;gap:6px;min-width:0;opacity:0;transform:translateY(-4px);transition:opacity .14s ease 0s,transform .2s ease 0s;}
 ${both('.spl-panel-in')}{opacity:1;transform:none;}
-${H} .spl-panel-in{transition-delay:.3s;}
+${H} .spl-panel-in{transition-delay:.03s;}
 @starting-style{
 ${both('.spl-panel')}{visibility:hidden;}
 ${both('.spl-surface')}{opacity:0;}

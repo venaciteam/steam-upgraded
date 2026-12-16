@@ -264,7 +264,7 @@ export function SettingsPage() {
 							<div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
 								<span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
 									<span style={{ fontWeight: 700 }}>Infos des tuiles</span>
-									<span className="sp-muted" style={{ fontSize: 12 }}>Rien n'est posé sur la jaquette : infos dessous, ou seulement au survol.</span>
+									<span className="sp-muted" style={{ fontSize: 12 }}>Sur la jaquette, seulement une mise à jour en attente ; le reste dessous, ou seulement au survol.</span>
 								</span>
 								<button type="button" className="sp-pill" aria-pressed={s.infos === 'sous'} onClick={() => setSetting('infos', 'sous')}>Sous la jaquette</button>
 								<button type="button" className="sp-pill" aria-pressed={s.infos === 'survol'} onClick={() => setSetting('infos', 'survol')}>Au survol</button>

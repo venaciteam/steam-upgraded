@@ -154,8 +154,8 @@ ${hdrImages}
 .TopBar > .TitleBar .GamepadUIToggle::before{content:"";width:19px;height:19px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 11h4M8 9v4M15 12h.01M18 10h.01'/%3E%3Cpath d='M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.6 6A3 3 0 0 0 5.08 18c.86 0 1.67-.43 2.15-1.14L8 16h8l.77.86A2.6 2.6 0 0 0 18.92 18a3 3 0 0 0 2.98-3.41l-.6-6A4 4 0 0 0 17.32 5z'/%3E%3C/svg%3E") center/contain no-repeat;}
 .TopBar > .TitleBar .GamepadUIToggle::after{content:"Big Picture";}
 /* Boutons de fenêtre : pastille aux ronds colorés, symbole au survol */
-.TopBar > .TitleBar .title-bar-actions.window-controls{flex-direction:row !important;gap:9px;height:30px !important;padding:0 12px !important;margin:0 12px 0 6px !important;border-radius:15px;background:var(--sp-surface2);border:1px solid var(--sp-line);}
-.TopBar > .TitleBar .windowControlButton{width:14px !important;height:14px !important;min-width:14px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;corner-shape:round !important;}
+.TopBar > .TitleBar .title-bar-actions.window-controls{flex-direction:row !important;gap:10px;height:30px !important;padding:0 12px !important;margin:0 12px 0 6px !important;border-radius:15px;background:var(--sp-surface2);border:1px solid var(--sp-line);}
+.TopBar > .TitleBar .windowControlButton{width:18px !important;height:18px !important;min-width:18px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;corner-shape:round !important;}
 .TopBar > .TitleBar .windowControlButton.closeButton{order:3;background:#ff5f57 !important;}
 .TopBar > .TitleBar .windowControlButton.minimizeButton{order:1;background:#febc2e !important;}
 .TopBar > .TitleBar .windowControlButton.restoreButton,.TopBar > .TitleBar .windowControlButton.maximizeButton{order:2;background:#28c840 !important;}
@@ -166,17 +166,17 @@ ${hdrImages}
 .TopBar.OSX > .TitleBar > .WindowControls{order:-1;}
 .TopBar.OSX > .TitleBar .title-bar-actions.window-controls{margin:0 6px 0 12px !important;}
 .TopBar > .TitleBar .windowControlButton:hover{filter:brightness(1.12);}
-.TopBar > .TitleBar .windowControlButton .title-area-icon-inner{width:8px !important;height:8px !important;padding:0 !important;margin:0 !important;display:flex;opacity:0;transition:opacity .12s;}
-.TopBar > .TitleBar .windowControlButton svg{width:8px !important;height:8px !important;}
+.TopBar > .TitleBar .windowControlButton .title-area-icon-inner{width:10px !important;height:10px !important;padding:0 !important;margin:0 !important;display:flex;opacity:0;transition:opacity .12s;}
+.TopBar > .TitleBar .windowControlButton svg{width:10px !important;height:10px !important;}
 .TopBar > .TitleBar .windowControlButton svg *{stroke:rgba(0,0,0,.62) !important;stroke-width:34 !important;}
 .TopBar > .TitleBar .title-bar-actions:hover .title-area-icon-inner{opacity:1;}
 /* Le trait de Steam pour « réduire » est en bas de son icône : on dessine un trait centré à la place */
 .TopBar > .TitleBar .windowControlButton.minimizeButton svg{display:none !important;}
 .TopBar > .TitleBar .windowControlButton.minimizeButton .title-area-icon-inner{align-items:center;justify-content:center;}
-.TopBar > .TitleBar .windowControlButton.minimizeButton .title-area-icon-inner::after{content:"";width:8px;height:2px;border-radius:1px;background:rgba(0,0,0,.62);}
+.TopBar > .TitleBar .windowControlButton.minimizeButton .title-area-icon-inner::after{content:"";width:10px;height:2px;border-radius:1px;background:rgba(0,0,0,.62);}
 /* macOS : Steam dessine déjà ses symboles (×, −, +) en image dans les pastilles ; notre trait (pour Windows, sans symbole) s'y superposerait */
 .OSX .windowControlButton.minimizeButton .title-area-icon-inner::after{content:none !important;}
-.TopBar.OSX > .TitleBar .windowControlButton .title-area-icon-inner{width:14px !important;height:14px !important;background-size:contain !important;background-position:center !important;background-repeat:no-repeat !important;}
+.TopBar.OSX > .TitleBar .windowControlButton .title-area-icon-inner{width:18px !important;height:18px !important;background-size:contain !important;background-position:center !important;background-repeat:no-repeat !important;}
 .TitleBarControls > .tool-tip-source:has(.NotificationButtonContainer) .NotificationButtonContainer,.TitleBarControls > .tool-tip-source:has(.NotificationButtonContainer) .NotificationButtonContainer > div{display:flex;align-items:center;width:auto !important;margin:0 !important;padding:0 !important;}
 .TopBar > .TitleBar .GamepadUIToggle:hover{background:var(--sp-surface2) !important;color:var(--sp-text) !important;}
 
@@ -520,7 +520,7 @@ body.sp-has-player .sp-root{padding-bottom:110px;}
 .DesktopUI .AppProperties .BlueHighlight{color:var(--sp-accent) !important;}
 /* Boutons de fenêtre des fenêtres natives à part (Propriétés…) : mêmes ronds colorés que la fenêtre principale */
 .ModalDialogBody.DesktopUI .TitleBar .title-bar-actions.window-controls,.ModalDialogBody.DesktopUI .TitleBar > div:has(> .windowControlButton){flex-direction:row !important;gap:8px;align-items:center;height:26px !important;padding:0 10px !important;margin:7px 10px 0 0 !important;border-radius:13px;background:var(--sp-surface2);border:1px solid var(--sp-line);corner-shape:round !important;}
-.ModalDialogBody.DesktopUI .TitleBar .windowControlButton{width:13px !important;height:13px !important;min-width:13px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;corner-shape:round !important;}
+.ModalDialogBody.DesktopUI .TitleBar .windowControlButton{width:16px !important;height:16px !important;min-width:16px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;corner-shape:round !important;}
 .ModalDialogBody.DesktopUI .TitleBar .windowControlButton.closeButton{order:3;background:#ff5f57 !important;}
 .ModalDialogBody.DesktopUI .TitleBar .windowControlButton.minimizeButton{order:1;background:#febc2e !important;}
 .ModalDialogBody.DesktopUI .TitleBar .windowControlButton:is(.maximizeButton,.restoreButton){order:2;background:#28c840 !important;}
@@ -670,7 +670,7 @@ body.client_chat_frame,.friendlist,.chat_main,.popup_chat_frame{background:var(-
 .friendlist .searchIconButton:hover,.friendlist .addFriendButton:hover,.friendlist .friendListButton:hover{color:var(--sp-text) !important;}
 /* Boutons de fenêtre des contacts : mêmes ronds colorés que la fenêtre principale */
 .friendlist .title-bar-actions.window-controls{flex-direction:row !important;gap:8px;align-items:center;padding:0 10px !important;}
-.friendlist .windowControlButton{width:13px !important;height:13px !important;min-width:13px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;corner-shape:round !important;}
+.friendlist .windowControlButton{width:16px !important;height:16px !important;min-width:16px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;align-items:center;justify-content:center;corner-shape:round !important;}
 .friendlist .windowControlButton.closeButton{order:3;background:#ff5f57 !important;}
 .friendlist .windowControlButton.minimizeButton{order:1;background:#febc2e !important;}
 .friendlist .windowControlButton.maximizeButton,.friendlist .windowControlButton.restoreButton{order:2;background:#28c840 !important;}
@@ -723,7 +723,7 @@ body.client_chat_frame,.friendlist,.chat_main,.popup_chat_frame{background:var(-
 .popup_chat_frame .multiChatDialog .chatTitleBar{position:fixed !important;top:0;left:0;right:0;width:auto !important;height:44px !important;z-index:5;background:var(--sp-surface) !important;border-bottom:1px solid var(--sp-line);}
 .popup_chat_frame .multiChatDialog .chatTitleBar::before{content:"Discussions";position:absolute;left:16px;top:15px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sp-muted);pointer-events:none;}
 .popup_chat_frame .multiChatDialog .chatTitleBar .window-controls{flex-direction:row !important;gap:8px;align-items:center;margin:0 6px 0 auto;padding:0 10px !important;}
-.popup_chat_frame .multiChatDialog .windowControlButton{width:13px !important;height:13px !important;min-width:13px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;corner-shape:round !important;}
+.popup_chat_frame .multiChatDialog .windowControlButton{width:16px !important;height:16px !important;min-width:16px !important;padding:0 !important;margin:0 !important;border-radius:50% !important;display:flex !important;corner-shape:round !important;}
 .popup_chat_frame .multiChatDialog .windowControlButton.closeButton{order:3;background:#ff5f57 !important;}
 .popup_chat_frame .multiChatDialog .windowControlButton.minimizeButton{order:1;background:#febc2e !important;}
 .popup_chat_frame .multiChatDialog .windowControlButton:is(.maximizeButton,.restoreButton){order:2;background:#28c840 !important;}

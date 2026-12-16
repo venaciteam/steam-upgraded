@@ -61,9 +61,20 @@ const RAW = `
 .spbp-capsule.gpfocus .spbp-capsule-img{outline-color:var(--sp-accent);box-shadow:var(--spbp-glow);transform:scale(1.04);}
 .spbp-capsule-name{font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .spbp-capsule-sub{font-size:16px;color:var(--sp-muted);margin-top:-6px;}
+/* Pastille de mise à jour (UpdateBadge de pages/library/ui.tsx) : seule information posée sur une image de jeu.
+   Sur une capsule, elle suit l'agrandissement de l'image au focus (1,04 depuis le centre). */
+.spbp-update{position:absolute;top:12px;left:12px;z-index:1;display:inline-flex;align-items:center;gap:7px;max-width:calc(100% - 24px);height:34px;padding:0 14px 0 10px;border-radius:17px;background:var(--sp-accent);color:var(--sp-accent-ink);font-size:17px;font-weight:800;line-height:1;white-space:nowrap;box-shadow:0 3px 14px rgba(0,0,0,.5);pointer-events:none;transition:transform .12s;}
+.spbp-update svg{flex:none;}
+.spbp-update-label{overflow:hidden;text-overflow:ellipsis;}
+.spbp-update--running svg{animation:spbp-update-arrow 1.4s cubic-bezier(.45,0,.55,1) infinite;}
+@keyframes spbp-update-arrow{0%,100%{transform:translateY(-2px);opacity:1;}50%{transform:translateY(2px);opacity:.55;}}
+@media (prefers-reduced-motion:reduce){.spbp-update--running svg{animation:none;}}
+.spbp-capsule.gpfocus .spbp-update{transform:translate(-6px,-3px);}
+.spbp-cover-wrap{position:relative;display:block;}
 
 /* Tuiles de la bibliothèque : un emplacement réservé garde la grille fixe ; la carte (jaquette + infos) est posée
-   par-dessus et, au focus, grandit sur place et déborde sur la rangée suivante. Rien n'est posé sur la jaquette. */
+   par-dessus et, au focus, grandit sur place et déborde sur la rangée suivante. Rien n'est posé sur la jaquette,
+   sauf la pastille de mise à jour (.spbp-update). */
 .spbp .spbp-tile.DialogButton,.spbp button.spbp-tile{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;cursor:pointer;z-index:1;}
 .spbp-tile-space{display:block;width:100%;aspect-ratio:2/3;}
 .spbp-tile-card{position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;gap:12px;border-radius:26px;transform-origin:center top;transition:transform .14s,box-shadow .14s;}

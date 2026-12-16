@@ -61,7 +61,7 @@ export function openArtworkDialog(app: any, doc?: Document) {
 	mount(app, realProvider, doc);
 }
 
-/** Supprime tous les visuels personnalisés du jeu (jaquette, bannière, logo, capsule large, icône) et la position du logo. */
+/** Supprime tous les visuels personnalisés du jeu (jaquette, capsule large, bannière, logo, icône) et la position du logo. */
 export async function resetArtwork(app: any) {
 	const target = resolveApp(app);
 	if (!target?.appid) return;
