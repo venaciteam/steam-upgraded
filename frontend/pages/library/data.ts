@@ -1,7 +1,8 @@
 // Données de la page Bibliothèque : instantané figé des objets MobX de Steam,
 // relu au montage, au retour sur la fenêtre et toutes les 30 s (sans re-rendu si rien n'a changé).
 import { useCallback, useEffect, useState } from 'react';
-import { installedHere, statusKey } from '../../core/machines';
+import { installedHere, statusKey, updateHere } from '../../core/machines';
+import type { UpdateState } from '../../core/machines';
 import { artStamp, onArtChanged } from '../../core/art';
 import {
 	allApps,
@@ -31,6 +32,8 @@ export type Game = {
 	installed: boolean;
 	/** États de Steam (téléchargement, lancement…) : le bouton Jouer se redessine quand ils changent. */
 	status: string;
+	/** Mise à jour en attente ou en cours sur cet ordinateur (pastille sur la jaquette), null sinon. */
+	update: UpdateState | null;
 	lender: Lender | null;
 	/** Nombre de copies dans la Famille Steam (1 si une seule). */
 	copies: number;
@@ -89,6 +92,7 @@ function readLibrary(): Library {
 			purchased: app.rt_purchased_time || 0,
 			installed: installedHere(app),
 			status: statusKey(app),
+			update: updateHere(app),
 			lender,
 			copies: Math.max(1, Number(app.number_of_copies) || 1),
 			art: artStamp(app),

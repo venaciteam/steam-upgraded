@@ -89,6 +89,21 @@ export function statusKey(app: any): string {
 	return k;
 }
 
+/**
+ * Mise à jour d'un jeu sur l'ordinateur devant soi. Numéros de `display_status` relevés en direct dans l'énumération
+ * de Steam (décembre 2026) : 6 en cours, 18 en pause, 19 en file d'attente, 20 requise, 21 bloquée (Steam hors ligne),
+ * 39 échec.
+ */
+export type UpdateState = 'running' | 'paused' | 'queued' | 'required' | 'offline' | 'failed';
+const UPDATE_BY_STATUS: Record<number, UpdateState> = { 6: 'running', 18: 'paused', 19: 'queued', 20: 'required', 21: 'offline', 39: 'failed' };
+
+/** Mise à jour en attente ou en cours sur cet ordinateur ; null s'il n'y en a pas ou si le jeu n'y est pas installé. */
+export function updateHere(app: any): UpdateState | null {
+	const m = machinesOf(app);
+	const ds = m.known ? (m.here?.installed ? m.here.displayStatus : 0) : app?.installed ? Number(app?.display_status ?? 0) : 0;
+	return UPDATE_BY_STATUS[ds] ?? null;
+}
+
 /** Installé sur l'ordinateur devant soi (pas sur une autre machine du compte). */
 export function installedHere(app: any): boolean {
 	const m = machinesOf(app);

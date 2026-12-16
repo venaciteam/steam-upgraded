@@ -35,8 +35,11 @@ const GRID_STYLES = [
 	{ id: 'blurred', label: 'Flou' },
 ];
 
+// Ordre d'affichage : jaquette, capsule large, bannière, logo, icône.
+// Le logo reste après la bannière (il se pose dessus) : l'application suit cet ordre.
 export const SLOTS: Slot[] = [
 	{ id: 'capsule', label: 'Jaquette', sub: 'Grille de la bibliothèque', size: '600 × 900', asset: 0, suffix: 'p', ratio: 2 / 3, thumb: [24, 36], columns: 6, styles: GRID_STYLES },
+	{ id: 'header', label: 'Capsule large', sub: 'Reprendre, collections', size: '920 × 430', asset: 3, suffix: '', ratio: 920 / 430, thumb: [44, 22], columns: 4, styles: GRID_STYLES },
 	{
 		id: 'hero', label: 'Bannière', sub: 'Haut de la fiche du jeu', size: '1920 × 620', asset: 1, suffix: '_hero', ratio: 1920 / 620, thumb: [44, 18], columns: 3,
 		styles: [{ id: 'alternate', label: 'Alternatif' }, { id: 'material', label: 'Material' }, { id: 'blurred', label: 'Flou' }],
@@ -45,7 +48,6 @@ export const SLOTS: Slot[] = [
 		id: 'logo', label: 'Logo', sub: 'Posé sur la bannière', size: 'PNG transparent', asset: 2, suffix: '_logo', ratio: 2, thumb: [44, 16], columns: 4, transparent: true,
 		styles: [{ id: 'official', label: 'Officiel' }, { id: 'white', label: 'Blanc' }, { id: 'black', label: 'Noir' }, { id: 'custom', label: 'Personnalisé' }],
 	},
-	{ id: 'header', label: 'Capsule large', sub: 'Reprendre, collections', size: '920 × 430', asset: 3, suffix: '', ratio: 920 / 430, thumb: [44, 22], columns: 4, styles: GRID_STYLES },
 	{
 		id: 'icon', label: 'Icône', sub: 'Liste et barre des tâches', size: 'carré', asset: 4, suffix: '_icon', ratio: 1, thumb: [24, 24], columns: 8, transparent: true,
 		styles: [{ id: 'official', label: 'Officiel' }, { id: 'custom', label: 'Personnalisé' }],

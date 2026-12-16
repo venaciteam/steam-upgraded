@@ -7,6 +7,7 @@ import { formatLastPlayed, myAccountId } from '../core/steam';
 import { formatBigHours, keyOf, plural, sortGames, SORTS, useLibrary, viewTest, VIEWS } from '../pages/library/data';
 import { useGameSize } from '../pages/game/data';
 import type { Game, Library, SortId, ViewId } from '../pages/library/data';
+import { UPDATE_TEXT, UpdateBadge } from '../pages/library/ui';
 import { BpFrame, goBackBp, MemberAvatar } from './Frame';
 import { Cover, openGame, openGameOptions } from './gameActions';
 import { Glyph, GLYPH } from './Glyph';
@@ -55,7 +56,7 @@ const Tile = memo(function Tile({ g, focus }: { g: Game; focus: boolean }) {
 			className="spbp-tile"
 			noFocusRing
 			autoFocus={focus}
-			aria-label={g.name}
+			aria-label={g.update ? `${g.name}, ${UPDATE_TEXT[g.update].detail}` : g.name}
 			// infos ajoutées sous la jaquette au focus (défilement : voir revealFocused dans Frame.tsx)
 			data-reveal-extra={196}
 			onClick={() => openGame(g.appid)}
@@ -70,7 +71,10 @@ const Tile = memo(function Tile({ g, focus }: { g: Game; focus: boolean }) {
 			<span className="spbp-tile-space" aria-hidden="true" />
 			<span className="spbp-tile-name">{g.name}</span>
 			<span className="spbp-tile-card">
-				<Cover app={g.app} className="spbp-cover" />
+				<span className="spbp-cover-wrap">
+					<Cover app={g.app} className="spbp-cover" />
+					{g.update && <UpdateBadge state={g.update} className="spbp-update" iconSize={18} />}
+				</span>
 				<span className="spbp-tile-more">
 					<span className="spbp-tile-more-name">{g.name}</span>
 					<span className="spbp-tile-more-sub">

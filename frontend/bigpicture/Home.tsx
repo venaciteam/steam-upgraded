@@ -3,6 +3,7 @@ import { DialogButton, Focusable } from 'millennium';
 import { bpNavigate, formatLastPlayed, playOrInstall, ROUTES } from '../core/steam';
 import { formatBigHours, plural, useLibrary } from '../pages/library/data';
 import type { Game } from '../pages/library/data';
+import { UPDATE_TEXT, UpdateBadge } from '../pages/library/ui';
 import { loadWishlist, mySteamId, useAsync } from '../pages/store/data';
 import { primaryState } from '../pages/game/data';
 import { BpFrame, openSteamMenu } from './Frame';
@@ -87,9 +88,10 @@ function Recent({ games }: { games: Game[] }) {
 						onOKActionDescription="Fiche du jeu"
 						onSecondaryButton={(e: any) => openGameOptions(g.app, e?.currentTarget)}
 						onSecondaryActionDescription="Options"
-						aria-label={g.name}
+						aria-label={g.update ? `${g.name}, ${UPDATE_TEXT[g.update].detail}` : g.name}
 					>
 						<Landscape app={g.app} fallback={g.landscape} className="spbp-capsule-img" />
+						{g.update && <UpdateBadge state={g.update} className="spbp-update" iconSize={18} />}
 						<span className="spbp-capsule-name">{g.name}</span>
 						<span className="spbp-capsule-sub">
 							{formatLastPlayed(g.last)} · {formatBigHours(g.mins)}

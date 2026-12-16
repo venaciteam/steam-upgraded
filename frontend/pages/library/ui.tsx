@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { PlayControl } from '../game/PlayControl';
 import { appById } from '../../core/steam';
 import type { Game, Person } from './data';
+import type { UpdateState } from '../../core/machines';
 
 const svg = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -17,6 +18,43 @@ export const IconDownload = ({ size = 16 }: { size?: number }) => (
 		<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
 	</svg>
 );
+
+export const IconPauseSmall = ({ size = 16 }: { size?: number }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...svg} strokeWidth={2.6}>
+		<path d="M9 6v12M15 6v12" />
+	</svg>
+);
+
+export const IconAlert = ({ size = 16 }: { size?: number }) => (
+	<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...svg} strokeWidth={2.4}>
+		<path d="M12 7v6M12 17h.01" />
+		<circle cx="12" cy="12" r="9" />
+	</svg>
+);
+
+export const UPDATE_TEXT: Record<UpdateState, { label: string; detail: string }> = {
+	required: { label: 'Mise à jour', detail: 'Mise à jour requise avant de jouer' },
+	queued: { label: 'Mise à jour', detail: "Mise à jour en file d'attente" },
+	offline: { label: 'Mise à jour', detail: 'Mise à jour bloquée : Steam est hors ligne' },
+	paused: { label: 'Mise à jour', detail: 'Mise à jour en pause' },
+	failed: { label: 'Mise à jour', detail: 'Échec de la mise à jour' },
+	running: { label: 'Mise à jour…', detail: 'Mise à jour en cours' },
+};
+
+/**
+ * Pastille « Mise à jour » en haut d'une jaquette (bureau : `spl-update`, Big Picture : `spbp-update`) : seule
+ * information posée sur une jaquette, pour repérer d'un coup d'œil les jeux qui ne se sont pas
+ * mis à jour seuls et qui ne se lancent pas en attendant. La classe `<className>--running` anime la flèche.
+ */
+export function UpdateBadge({ state, className, iconSize }: { state: UpdateState; className: string; iconSize: number }) {
+	const t = UPDATE_TEXT[state];
+	return (
+		<span className={`${className} ${className}--${state}`} title={t.detail} aria-hidden="true">
+			{state === 'paused' ? <IconPauseSmall size={iconSize} /> : state === 'failed' ? <IconAlert size={iconSize} /> : <IconDownload size={iconSize} />}
+			<span className={`${className}-label`}>{t.label}</span>
+		</span>
+	);
+}
 
 export const IconSearch = () => (
 	<svg width={17} height={17} viewBox="0 0 24 24" aria-hidden="true" {...svg}>
