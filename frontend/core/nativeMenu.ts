@@ -3,6 +3,8 @@
 // Menus et entrées sont retrouvés par leur texte dans la langue de Steam (clés de traduction de Steam), qui peut
 // différer de la nôtre : nos libellés français ne servent qu'à l'affichage.
 import { mainWindow } from './steam';
+import { findModuleExport } from 'millennium';
+import { src } from './internals';
 
 const w = window as any;
 
@@ -71,13 +73,26 @@ let menuUrls: Record<string, string> | null = null;
 function steamMenuUrls(): Record<string, string> {
 	if (menuUrls) return menuUrls;
 	const urls: Record<string, string> = {};
+	// guillemets doubles (ancienne interface) ou obliques (modules ES)
+	const entry = /\{name:["`]#(Menu_\w+)["`][^{}]*?steamURL:["`](steam:\/\/[^"`]+)["`]/g;
+	const read = (src: string) => {
+		if (src.includes('#Menu_') && src.includes('steamURL')) for (const m of src.matchAll(entry)) urls[m[1]] ||= m[2];
+	};
 	try {
-		let req: any;
-		w.webpackChunksteamui.push([[Symbol('steamupgraded-menus')], {}, (r: any) => (req = r)]);
-		for (const id of Object.keys(req?.m || {})) {
-			const src = String(req.m[id]);
-			if (!src.includes('#Menu_FriendsChat') || !src.includes('steamURL')) continue;
-			for (const m of src.matchAll(/\{name:"#(Menu_\w+)"[^{}]*?steamURL:"(steam:\/\/[^"]+)"/g)) urls[m[1]] ||= m[2];
+		if (w.webpackChunksteamui) {
+			let req: any;
+			w.webpackChunksteamui.push([[Symbol('steamupgraded-menus')], {}, (r: any) => (req = r)]);
+			for (const id of Object.keys(req?.m || {})) read(String(req.m[id]));
+		} else {
+			// Modules ES : les menus sont définis dans des fonctions que Millennium exporte ; on les parcourt toutes
+			// (le filtre renvoie toujours false), une seule fois
+			const seen = new Set<any>();
+			findModuleExport((e: any) => {
+				if (typeof e !== 'function' || seen.has(e)) return false;
+				seen.add(e);
+				read(src(e));
+				return false;
+			});
 		}
 	} catch {}
 	// Si Steam change la forme de ses menus : au moins la liste de contacts (bouton de la barre du haut)

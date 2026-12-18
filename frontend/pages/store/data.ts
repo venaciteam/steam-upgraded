@@ -1,6 +1,7 @@
 // Données du Magasin : appels au backend (requêtes cross-origin impossibles depuis Steam),
 // cache court en mémoire, possession par moi ou par la famille, formats.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { protoClass, steamMessageInit } from '../../core/internals';
 import { findModuleExport } from 'millennium';
 import { allApps, lenderOf, Member } from '../../core/steam';
 import { sizeLabel, systemName } from '../../core/machines';
@@ -338,20 +339,30 @@ export function storeUrl(appid: number) {
 // ---------- Liste de souhaits : ajouter, retirer ----------
 
 let wishlistService: any = null;
+let wishlistSearched = false;
 
-/** Service Wishlist du client Steam (le même que ses propres boutons), appelé avec sa connexion au compte. */
-function wishlistApi(): any {
-	if (!wishlistService) wishlistService = findModuleExport((e: any) => e && typeof e === 'object' && typeof e.AddToWishlist === 'function' && typeof e.RemoveFromWishlist === 'function');
-	return wishlistService;
-}
-
-/** Ajoute (`on`) ou retire le jeu de ma liste de souhaits. Renvoie true si Steam a accepté. */
+/** Ajoute (`on`) ou retire le jeu de ma liste de souhaits, par le service Wishlist du client Steam (le même que ses
+ *  propres boutons), avec sa connexion au compte. Renvoie true si Steam a accepté. */
 export async function setWishlisted(appid: number, on: boolean): Promise<boolean> {
-	const api = wishlistApi();
 	const transport = (window as any).App?.m_cm?.m_ServiceTransport;
-	if (!api || !transport) return false;
+	if (!transport) return false;
 	try {
-		const res = await (on ? api.AddToWishlist : api.RemoveFromWishlist)(transport, { appid });
+		// Ancienne interface (webpack) : l'espace de noms du service était exporté
+		if (!wishlistSearched) {
+			wishlistSearched = true;
+			wishlistService = findModuleExport((e: any) => e && typeof e === 'object' && typeof e.AddToWishlist === 'function' && typeof e.RemoveFromWishlist === 'function') || null;
+		}
+		const method = on ? 'AddToWishlist' : 'RemoveFromWishlist';
+		let res: any;
+		if (wishlistService) res = await wishlistService[method](transport, { appid });
+		else {
+			// Modules ES : le service ne l'est plus, mais ses classes de messages si ; même appel que le sien
+			const init = steamMessageInit();
+			const Req = protoClass(`CWishlist_${method}_Request`);
+			const Res = protoClass(`CWishlist_${method}_Response`);
+			if (!init || !Req || !Res) return false;
+			res = await transport.SendMsg(`Wishlist.${method}#1`, init(Req, { appid }), Res, { ePrivilege: 1 });
+		}
 		const ok = res?.GetEResult?.() === 1;
 		// la liste en cache n'est plus à jour (magasin, accueil)
 		if (ok) cache.delete(`wishlist:${mySteamId()}`);

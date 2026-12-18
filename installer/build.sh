@@ -67,7 +67,7 @@ if [ "$(uname)" = "Darwin" ]; then
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$V_PLUGIN</string>
     <key>CFBundleVersion</key><string>$V_PLUGIN</string>
-    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>LSMinimumSystemVersion</key><string>13.3</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

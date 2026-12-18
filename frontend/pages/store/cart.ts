@@ -3,7 +3,7 @@
 // les messages par son transport, encodés et décodés ici en protobuf (numéros de champs relevés dans le code de Steam).
 // Le paiement se fait toujours sur la page de Valve (https://store.steampowered.com/cart/).
 import { useEffect, useState } from 'react';
-import { findModuleExport } from 'millennium';
+import { steamMessageInit } from '../../core/internals';
 import { cartKey, CartItem, loadCartItems, storeCountry, useAsync } from './data';
 
 // ---------- Protobuf minimal ----------
@@ -69,8 +69,6 @@ const sub = (m: Map<number, Field[]>, f: number) => {
 
 // ---------- Envoi par le transport du client ----------
 
-let initFromObject: any = null;
-
 /** Message brut pour le transport de Steam : il n'appelle que fromObject() puis serializeBinary(). */
 class RawRequest {
 	bytes = new Uint8Array();
@@ -96,7 +94,7 @@ class RawResponse {
 }
 
 async function send(method: string, bytes: number[], readOnly = false): Promise<Map<number, Field[]>> {
-	initFromObject ??= findModuleExport((e: any) => typeof e === 'function' && /InitFromObject\(/.test(String(e)) && /strDebugSource/.test(String(e)));
+	const initFromObject = steamMessageInit();
 	const transport = (window as any).App?.m_cm?.m_ServiceTransport;
 	if (!initFromObject || !transport) throw new Error('connexion de Steam indisponible');
 	const msg = initFromObject(RawRequest, { bytes });

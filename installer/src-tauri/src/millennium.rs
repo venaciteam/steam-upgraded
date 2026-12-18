@@ -275,6 +275,22 @@ pub fn extract(zip_bytes: &[u8], steam: &Path, backup: &mut Backup) -> Result<Ve
     Ok(files)
 }
 
+/// Crochets du navigateur de Steam : à son démarrage, Millennium relie `bin/cef/<dossier>/version.dll` (lien physique) à
+/// `millennium/lib/millennium.hhx64.dll`. Ils ne sont pas dans nos notes (créés après l'installation) ; à la
+/// désinstallation, seuls ceux identiques au crochet de Millennium partent avec lui (un autre `version.dll` reste).
+/// À la mise à niveau, rien à faire : `Backup::write` réécrit le crochet sur place, ses liens suivent.
+#[cfg(windows)]
+pub fn webhelper_hooks(steam: &Path) -> Vec<PathBuf> {
+    let Ok(hook) = fs::read(steam.join("millennium").join("lib").join("millennium.hhx64.dll")) else {
+        return vec![];
+    };
+    ["cef.win64", "cef.win7x64"]
+        .iter()
+        .map(|d| steam.join("bin").join("cef").join(d).join("version.dll"))
+        .filter(|p| fs::read(p).map(|b| b == hook).unwrap_or(false))
+        .collect()
+}
+
 // ---------- macOS : runtime de Millennium et app lanceur ----------
 
 /// Développement seulement : `STEAM_UPGRADED_MILLENNIUM_ARCHIVE=/chemin/millennium-…-macos-arm64.tar.gz` remplace la
@@ -294,17 +310,39 @@ fn dev_local_archive() -> Option<Release> {
     })
 }
 
-/// Fichiers de l'app lanceur, liés au runtime courant (même disposition que scripts/macos/install_macos.sh de Millennium).
+/// Programme de l'app lanceur (millennium/lanceur/) : il ouvre Steam avec l'amorçage de Millennium. Dans l'app, c'est un
+/// lien vers le runtime courant ; il trouve l'amorçage à côté de son emplacement réel.
 #[cfg(target_os = "macos")]
-const LAUNCHER_LINKS: [(&str, &str); 7] = [
-    ("MacOS/steam_osx", "steam_osx"),
-    ("MacOS/libmillennium_bootstrap.dylib", "libmillennium_bootstrap.dylib"),
-    ("MacOS/libmillennium.dylib", "libmillennium.dylib"),
-    ("MacOS/libmillennium_hhx64.dylib", "libmillennium_hhx64.dylib"),
-    ("MacOS/libmillennium_child_hook.dylib", "libmillennium_child_hook.dylib"),
-    ("MacOS/libmillennium_luavm_x86", "libmillennium_luavm_x86"),
-    ("Resources/millennium-assets", "millennium-assets"),
+const LAUNCHER_EXE: &str = "steam-upgraded-lanceur";
+
+/// Fichiers sans lesquels une archive est refusée.
+#[cfg(target_os = "macos")]
+const RUNTIME_FILES: [&str; 6] = [
+    LAUNCHER_EXE,
+    "libmillennium.dylib",
+    "libmillennium_bootstrap.dylib",
+    "libmillennium_hhx64.dylib",
+    "libmillennium_child_hook.dylib",
+    "libmillennium_luavm_x86",
 ];
+
+/// Runtimes posés par une version précédente de l'installeur : runtime/v<x.y.z>, sauf `keep`. Lui seul nomme ses dossiers
+/// ainsi (la commande officielle « millennium » les nomme release-<empreinte>).
+#[cfg(target_os = "macos")]
+fn other_runtimes(home: &Path, keep: Option<&Path>) -> Vec<PathBuf> {
+    let Ok(dir) = fs::read_dir(home.join("runtime")) else {
+        return vec![];
+    };
+    dir.flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.strip_prefix('v').is_some_and(|v| v.split('.').count() == 3 && v.split('.').all(|n| n.parse::<u32>().is_ok()))
+        })
+        .map(|e| e.path())
+        .filter(|p| keep != Some(p.as_path()))
+        .collect()
+}
 
 #[cfg(target_os = "macos")]
 const LAUNCHER_ICON: &[u8] = include_bytes!("../icons/icon.icns");
@@ -319,7 +357,7 @@ fn launcher_plist(version: &str) -> String {
     <key>CFBundleDevelopmentRegion</key>
     <string>fr</string>
     <key>CFBundleExecutable</key>
-    <string>steam_osx</string>
+    <string>{LAUNCHER_EXE}</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
@@ -337,7 +375,7 @@ fn launcher_plist(version: &str) -> String {
     <key>CFBundleVersion</key>
     <string>{version}</string>
     <key>LSMinimumSystemVersion</key>
-    <string>11.0</string>
+    <string>13.3</string>
     <key>LSArchitecturePriority</key>
     <array>
         <string>arm64</string>
@@ -367,9 +405,15 @@ pub struct MacInstall {
 
 #[cfg(target_os = "macos")]
 impl MacInstall {
-    /// Installation terminée : on garde tout, et on jette l'ancienne app lanceur.
+    /// Installation terminée : on garde tout, et on jette l'ancienne app lanceur et les runtimes des versions précédentes
+    /// (plus rien ne s'en sert : le lanceur et runtime/current visent le nouveau).
     pub fn commit(&mut self) {
         self.done = true;
+        if let Some(home) = self.new_runtime.as_deref().and_then(Path::parent).and_then(Path::parent) {
+            for old in other_runtimes(home, self.new_runtime.as_deref()) {
+                let _ = fs::remove_dir_all(old);
+            }
+        }
         if let Some((_, aside)) = self.replaced_runtime.take() {
             let _ = fs::remove_dir_all(aside);
         }
@@ -425,7 +469,7 @@ pub fn install_mac(tar_gz: &[u8], tag: &str, home: &Path, state: &mut MacInstall
     archive.set_preserve_permissions(true);
     let unpacked = archive.unpack(&staging);
     let inner = fs::read_dir(&staging).ok().and_then(|mut d| d.next()).and_then(|e| e.ok()).map(|e| e.path().join("runtime"));
-    let Some(inner) = inner.filter(|p| unpacked.is_ok() && p.join("steam_osx").is_file()) else {
+    let Some(inner) = inner.filter(|p| unpacked.is_ok() && RUNTIME_FILES.iter().all(|f| p.join(f).is_file())) else {
         let _ = fs::remove_dir_all(&staging);
         return Err("Archive de Millennium illisible ou incomplète.".into());
     };
@@ -462,13 +506,12 @@ pub fn install_mac(tar_gz: &[u8], tag: &str, home: &Path, state: &mut MacInstall
     }
     fs::write(contents.join("Info.plist"), launcher_plist(&version_string(pinned_version()))).map_err(|e| explain_io(&contents, e))?;
     fs::write(contents.join("Resources").join("AppIcon.icns"), LAUNCHER_ICON).map_err(|e| explain_io(&contents, e))?;
-    for (link, file) in LAUNCHER_LINKS {
-        symlink(current.join(file), contents.join(link)).map_err(|e| explain_io(&contents, e))?;
-    }
+    symlink(current.join(LAUNCHER_EXE), contents.join("MacOS").join(LAUNCHER_EXE)).map_err(|e| explain_io(&contents, e))?;
     Ok(vec![format!("runtime/{tag}")])
 }
 
-/// Retire ce que l'installeur avait posé sur macOS : runtime(s), lien courant, app lanceur.
+/// Retire ce que l'installeur avait posé sur macOS : runtimes (celui des notes et ceux laissés par une version précédente),
+/// lien courant, app lanceur, et les points de connexion que Millennium laisse dans son dossier.
 #[cfg(target_os = "macos")]
 pub fn uninstall_mac(home: &Path, files: &[String]) -> Result<(), String> {
     for rel in files {
@@ -479,6 +522,12 @@ pub fn uninstall_mac(home: &Path, files: &[String]) -> Result<(), String> {
         if dir.is_dir() {
             fs::remove_dir_all(&dir).map_err(|e| explain_io(&dir, e))?;
         }
+    }
+    for old in other_runtimes(home, None) {
+        fs::remove_dir_all(&old).map_err(|e| explain_io(&old, e))?;
+    }
+    for socket in ["cdp.sock", "loopback.sock"] {
+        let _ = fs::remove_file(home.join(socket));
     }
     let current = home.join("runtime").join("current");
     if fs::read_link(&current).is_ok_and(|t| !t.exists()) {
@@ -524,6 +573,24 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn crochets_du_navigateur_identiques_seulement() {
+        let steam = std::env::temp_dir().join(format!("su-test-crochets-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&steam);
+        assert!(webhelper_hooks(&steam).is_empty(), "sans Millennium");
+        let lib = steam.join("millennium").join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(lib.join("millennium.hhx64.dll"), b"crochet").unwrap();
+        let cef = steam.join("bin").join("cef");
+        fs::create_dir_all(cef.join("cef.win64")).unwrap();
+        fs::create_dir_all(cef.join("cef.win7x64")).unwrap();
+        fs::write(cef.join("cef.win64").join("version.dll"), b"crochet").unwrap();
+        fs::write(cef.join("cef.win7x64").join("version.dll"), b"autre").unwrap();
+        assert_eq!(webhelper_hooks(&steam), vec![cef.join("cef.win64").join("version.dll")]);
+        let _ = fs::remove_dir_all(&steam);
+    }
+
     #[test]
     fn chemins_des_notes_strictement_relatifs() {
         for ok in ["wsock32.dll", "millennium/lib/millennium.dll", "runtime/v3.6.2"] {
@@ -547,7 +614,11 @@ mod tests_mac {
     /// installation, réparation, retour en arrière, désinstallation. Ignoré si l'archive n'a pas été compilée.
     #[test]
     fn installation_mac_complete() {
-        let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../millennium/dist/millennium-v3.6.2-macos-arm64.tar.gz");
+        // Version figée de millennium.lock.json : l'archive de millennium/dist qui lui correspond, et le runtime qu'elle pose
+        let version = version_string(pinned_version());
+        let tag = format!("v{version}");
+        let runtime = format!("runtime/{tag}");
+        let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../millennium/dist/millennium-{tag}-macos-arm64.tar.gz"));
         let Ok(data) = fs::read(&archive) else {
             eprintln!("archive absente, test ignoré : {}", archive.display());
             return;
@@ -559,48 +630,56 @@ mod tests_mac {
         fs::create_dir_all(base.join("Applications")).unwrap();
         let launcher = crate::env::launcher_path();
 
+        // Runtime laissé par la 0.3.0, et un dossier qui n'est pas à nous : seul le premier part avec la mise à niveau
+        fs::create_dir_all(home.join("runtime/v3.6.2")).unwrap();
+        fs::create_dir_all(home.join("runtime/release-0123456789abcdef")).unwrap();
+
         // Installation
         let mut st = MacInstall::default();
-        let files = install_mac(&data, "v3.6.2", &home, &mut st).expect("installation");
+        let files = install_mac(&data, &tag, &home, &mut st).expect("installation");
         st.commit();
-        assert_eq!(files, vec!["runtime/v3.6.2".to_string()]);
+        assert_eq!(files, vec![runtime.clone()]);
         let current = home.join("runtime/current");
-        assert_eq!(fs::read_link(&current).unwrap(), home.join("runtime/v3.6.2"));
-        assert!(current.join("steam_osx").is_file());
-        let mode = std::os::unix::fs::PermissionsExt::mode(&fs::metadata(current.join("steam_osx")).unwrap().permissions());
-        assert!(mode & 0o111 != 0, "steam_osx doit rester exécutable");
-        assert!(launcher.join("Contents/MacOS/steam_osx").is_file(), "lien du lanceur vers le runtime");
-        assert!(launcher.join("Contents/Resources/millennium-assets/loader/millennium.js").is_file());
-        assert!(fs::read_to_string(launcher.join("Contents/Info.plist")).unwrap().contains("<string>Steam Upgraded</string>"));
+        assert_eq!(fs::read_link(&current).unwrap(), home.join(&runtime));
+        assert!(!home.join("runtime/v3.6.2").exists(), "runtime de la version précédente retiré");
+        assert!(home.join("runtime/release-0123456789abcdef").exists(), "dossier d'un autre outil gardé");
+        assert!(RUNTIME_FILES.iter().all(|f| current.join(f).is_file()));
+        let mode = std::os::unix::fs::PermissionsExt::mode(&fs::metadata(current.join(LAUNCHER_EXE)).unwrap().permissions());
+        assert!(mode & 0o111 != 0, "le lanceur doit rester exécutable");
+        assert!(launcher.join("Contents/MacOS").join(LAUNCHER_EXE).is_file(), "lien du lanceur vers le runtime");
+        let plist = fs::read_to_string(launcher.join("Contents/Info.plist")).unwrap();
+        assert!(plist.contains("<string>Steam Upgraded</string>") && plist.contains(&format!("<string>{LAUNCHER_EXE}</string>")));
         let det = detect(&crate::env::Env { simulation: None, steam: Some(base.join("Steam")) }, &base.join("Steam"));
-        assert!(det.installed && det.compatible && det.version.as_deref() == Some("3.6.2"));
+        assert!(det.installed && det.compatible && det.version.as_deref() == Some(version.as_str()));
 
         // Réparation (même version) puis échec simulé : tout revient comme avant
         let mut st2 = MacInstall::default();
-        install_mac(&data, "v3.6.2", &home, &mut st2).expect("réparation");
+        install_mac(&data, &tag, &home, &mut st2).expect("réparation");
         st2.rollback(&home);
-        assert!(current.join("steam_osx").is_file(), "réparation annulée : le runtime d'avant est toujours là");
+        assert!(current.join(LAUNCHER_EXE).is_file(), "réparation annulée : le runtime d'avant est toujours là");
         assert!(fs::read_dir(home.join("runtime")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with('.')), "aucun dossier temporaire laissé");
         let mut st2 = MacInstall::default();
-        install_mac(&data, "v3.6.2", &home, &mut st2).expect("réparation");
+        install_mac(&data, &tag, &home, &mut st2).expect("réparation");
         st2.commit();
         assert!(fs::read_dir(home.join("runtime")).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().starts_with('.')), "copie mise de côté retirée");
         let mut st3 = MacInstall::default();
         install_mac(&data, "v9.9.9", &home, &mut st3).expect("autre version");
         assert_eq!(fs::read_link(&current).unwrap(), home.join("runtime/v9.9.9"));
         st3.rollback(&home);
-        assert_eq!(fs::read_link(&current).unwrap(), home.join("runtime/v3.6.2"), "retour au runtime précédent");
+        assert_eq!(fs::read_link(&current).unwrap(), home.join(&runtime), "retour au runtime précédent");
         assert!(!home.join("runtime/v9.9.9").exists());
-        assert!(launcher.join("Contents/MacOS/steam_osx").is_file(), "lanceur précédent remis en place");
+        assert!(launcher.join("Contents/MacOS").join(LAUNCHER_EXE).is_file(), "lanceur précédent remis en place");
 
         // Archive invalide : refusée sans rien toucher
         let mut st4 = MacInstall::default();
         assert!(install_mac(b"pas une archive", "v1.0.0", &home, &mut st4).is_err());
-        assert_eq!(fs::read_link(&current).unwrap(), home.join("runtime/v3.6.2"));
+        assert_eq!(fs::read_link(&current).unwrap(), home.join(&runtime));
 
-        // Désinstallation
+        // Désinstallation, avec un runtime laissé par une version précédente
+        fs::create_dir_all(home.join("runtime/v3.6.2")).unwrap();
         uninstall_mac(&home, &files).expect("désinstallation");
-        assert!(!home.join("runtime/v3.6.2").exists());
+        assert!(!home.join(&runtime).exists() && !home.join("runtime/v3.6.2").exists());
+        assert!(home.join("runtime/release-0123456789abcdef").exists(), "dossier d'un autre outil gardé");
         assert!(fs::symlink_metadata(&current).is_err(), "lien courant retiré");
         assert!(!launcher.exists());
         let _ = fs::remove_dir_all(&base);

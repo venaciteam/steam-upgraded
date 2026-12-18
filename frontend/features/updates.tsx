@@ -212,6 +212,28 @@ export function UpdateSections({ Section }: { Section: (p: SectionProps) => any 
 	const [busy, setBusy] = useState<'' | 'install' | 'rollback'>('');
 	const [error, setError] = useState('');
 	const [confirmBack, setConfirmBack] = useState(false);
+	// Version précédente testée avec un autre Millennium que celui qui tourne : y revenir casserait l'interface (ex. 0.3.0,
+	// faite pour Millennium 3.6.2, sur un Steam qui exige la 3.7.0), et elle proposerait de réinstaller son Millennium.
+	const [prevClash, setPrevClash] = useState<{ tested: string; running: string } | null>(null);
+	useEffect(() => {
+		let alive = true;
+		setPrevClash(null);
+		if (!u.previous) return undefined;
+		(async () => {
+			try {
+				const [lock, run] = await Promise.all([releaseLock(`v${u.previous}`), runningMillennium()]);
+				if (!alive || !run.version) return;
+				// Publication d'avant le figeage : testée avec un Millennium plus ancien
+				if (!lock) setPrevClash({ tested: 'plus ancienne', running: run.version });
+				else if (!sameVersion(lock.version, run.version)) setPrevClash({ tested: lock.version, running: run.version });
+			} catch {
+				// Vérification impossible (hors ligne…) : le retour reste proposé, avec sa confirmation
+			}
+		})();
+		return () => {
+			alive = false;
+		};
+	}, [u.previous]);
 
 	// Version lue à l'ouverture, et une vérification si la dernière date de plus d'une minute
 	useEffect(() => {
@@ -297,7 +319,17 @@ export function UpdateSections({ Section }: { Section: (p: SectionProps) => any 
 				</section>
 			)}
 
-			{u.previous && (
+			{u.previous && prevClash && (
+				<Section
+					id="h-previous"
+					title="Version précédente"
+					sub={`La version ${u.previous} a été gardée de côté, mais elle a été testée avec ${prevClash.tested === 'plus ancienne' ? 'une version plus ancienne de Millennium' : `Millennium ${prevClash.tested}`}, et Steam tourne avec Millennium ${prevClash.running} : y revenir casserait l’interface. Si besoin, réinstallez-la avec son installeur.`}
+				>
+					{null}
+				</Section>
+			)}
+
+			{u.previous && !prevClash && (
 				<Section id="h-previous" title="Version précédente" sub={`La version ${u.previous} a été gardée de côté lors de la dernière mise à jour, au cas où celle-ci poserait problème.`}>
 					<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
 						<button type="button" className="sp-btn" disabled={!!busy} onClick={() => (confirmBack ? run('rollback') : setConfirmBack(true))} style={confirmBack ? { borderColor: 'var(--sp-busy)', color: 'var(--sp-busy)', fontWeight: 800 } : undefined}>

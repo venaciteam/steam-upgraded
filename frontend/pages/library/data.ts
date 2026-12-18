@@ -48,17 +48,18 @@ export type Coll = { id: string; name: string; ids: Set<number> };
 
 export type Person = { accountId: number; name: string; initial: string; color: string; avatar?: string; isMe: boolean };
 
-/** Collections de Steam hors de « Tous les jeux » : jeux masqués et bandes-son. */
-export type NativeId = 'hidden' | 'music';
+/** Collections de Steam hors de « Tous les jeux » : logiciels (VTube Studio, Wallpaper Engine…), bandes-son, jeux masqués. */
+export type NativeId = 'hidden' | 'music' | 'software';
 
 export const NATIVE: { id: NativeId; steamId: string; label: string }[] = [
+	{ id: 'software', steamId: 'type-software', label: 'Logiciels' },
 	{ id: 'music', steamId: 'type-music', label: 'Bandes-son' },
 	{ id: 'hidden', steamId: 'hidden', label: 'Jeux masqués' },
 ];
 
 export type Library = { games: Game[]; collections: Coll[]; people: Person[]; native: Record<NativeId, Game[]>; maxMins: number; sig: string };
 
-const EMPTY: Library = { games: [], collections: [], people: [], native: { hidden: [], music: [] }, maxMins: 0, sig: '' };
+const EMPTY: Library = { games: [], collections: [], people: [], native: { hidden: [], music: [], software: [] }, maxMins: 0, sig: '' };
 
 export function normalize(s: string): string {
 	return (s || '')

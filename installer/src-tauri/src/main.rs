@@ -346,12 +346,19 @@ async fn uninstall_impl(out: Out, env: Env, options: UninstallOptions) -> Result
         current = "millennium";
         if options.remove_millennium && marker.millennium_installed_by_installer {
             step(&out, current, "run", "");
+            // avant de retirer le crochet, qui sert à les reconnaître
+            #[cfg(windows)]
+            let hooks = millennium::webhelper_hooks(&steam);
             #[cfg(windows)]
             for rel in &marker.millennium_files {
                 if !millennium::is_safe_relative(rel) {
                     continue;
                 }
                 backup.remove(&steam.join(rel))?;
+            }
+            #[cfg(windows)]
+            for hook in &hooks {
+                backup.remove(hook)?;
             }
             backup.remove(&plugin::millennium_dir(&steam).join(plugin::MARKER))?;
             // macOS : dossiers entiers, retirés en dernier (rien à remettre en place ensuite)

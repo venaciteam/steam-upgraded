@@ -5,19 +5,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { findModuleExport } from 'millennium';
 import { mainWindow, navigate, ROUTES } from '../core/steam';
+import { captureInstance, runInRender, src } from '../core/internals';
 
 const w = window as any;
 
-type Mods = { Dialog: any; usePages: () => any[]; store: any; routes: any };
+type Mods = { Dialog: any; usePages: () => any[]; store: any };
 let mods: Mods | null | undefined;
 
-const src = (e: any) => {
-	try {
-		return Function.prototype.toString.call(e);
-	} catch {
-		return '';
-	}
-};
+/** Magasin de la fenêtre native des Paramètres (`SetVisibleAndNavigate`, `sTargetPage`, `m_fnNavigateToPage`). */
+function findSettingsStore(): any {
+	// Ancienne interface (webpack) : l'instance était exportée
+	const exported = findModuleExport((e: any) => e && typeof e === 'object' && typeof e.SetVisibleAndNavigate === 'function' && 'sTargetPage' in e);
+	if (exported) return exported;
+	// Modules ES : instance non exportée. Le hook exporté de Steam « return[K(()=>t3.bVisible),t3.SetVisibleAndNavigate] » la lit.
+	const Cls = findModuleExport(
+		(e: any) => typeof e === 'function' && !!e.prototype && !!Object.getOwnPropertyDescriptor(e.prototype, 'SetVisibleAndNavigate') && !!Object.getOwnPropertyDescriptor(e.prototype, 'bVisible'),
+	);
+	const hook = findModuleExport((e: any) => typeof e === 'function' && /\.bVisible\),[\w$]+\.SetVisibleAndNavigate\]\}$/.test(src(e)));
+	if (!Cls || !hook) return null;
+	return captureInstance(Cls, 'bVisible', () => runInRender(hook));
+}
 
 /** Pièces de Steam utilisées (null si une mise à jour de Steam les a changées : on garde alors la fenêtre native). */
 export function steamSettingsModules(): Mods | null {
@@ -25,13 +32,12 @@ export function steamSettingsModules(): Mods | null {
 	try {
 		const Dialog = findModuleExport((e: any) => typeof e === 'function' && ((s) => s.includes('initialRoute') && s.includes('hideTopBar') && s.includes('fnSetNavigateToPage'))(src(e)));
 		const usePages = findModuleExport((e: any) => typeof e === 'function' && ((s) => s.includes('#Settings_Page_Account') && s.includes('#Settings_Page_InGame') && s.length < 40000)(src(e)));
-		const store = findModuleExport((e: any) => e && typeof e === 'object' && typeof e.SetVisibleAndNavigate === 'function' && 'sTargetPage' in e);
-		const routes = findModuleExport((e: any) => e && typeof e === 'object' && e.Settings && typeof e.Settings.Account === 'function' && e.AppProperties);
-		mods = Dialog && usePages && store && routes ? { Dialog, usePages, store, routes } : null;
-	} catch (err) {
-		console.error('[steam-upgraded] paramètres de Steam introuvables', err);
+		const store = findSettingsStore();
+		mods = Dialog && usePages && store ? { Dialog, usePages, store } : null;
+	} catch {
 		mods = null;
 	}
+	if (!mods) console.error('[steam-upgraded] paramètres de Steam introuvables');
 	return mods;
 }
 
@@ -68,21 +74,38 @@ export function onSteamPageRequested(fn: (r: string) => void): () => void {
 	};
 }
 
-/** Ouvre notre page Paramètres sur une page native (clé de Steam : 'Downloads', 'Account'…). */
-export function openSteamSettings(key = 'Account') {
-	const m = steamSettingsModules();
-	let route = '';
-	try {
-		route = m?.routes.Settings[key]?.() || '';
-	} catch {}
-	if (m) requested = route || m.routes.Settings.Account();
+function showRequested(route: string | null) {
+	requested = route;
 	if (requested) listeners.forEach((fn) => fn(requested!));
 	navigate(ROUTES.settings);
+	try {
+		(mainWindow() as any)?.SteamClient?.Window?.BringToFront?.();
+	} catch {}
 }
 
 let uiMode = 7;
+let redirecting = false;
 
-/** Remplace la fenêtre native des Paramètres par notre page (mode bureau seulement). */
+/** Ouvre notre page Paramètres sur une page native (clé de Steam : 'Downloads', 'Account'…). La route est calculée par
+ *  Steam lui-même (voir initSteamSettingsRedirect) : on lui demande d'ouvrir sa fenêtre, que l'on intercepte. */
+export function openSteamSettings(key = 'Account') {
+	const m = steamSettingsModules();
+	if (m && redirecting && uiMode === 7) {
+		try {
+			m.store.SetVisibleAndNavigate(true, key);
+			return;
+		} catch {}
+	}
+	showRequested(null);
+}
+
+/**
+ * Remplace la fenêtre native des Paramètres par notre page (mode bureau seulement).
+ * `SetVisibleAndNavigate(visible, page, ...args)` de Steam passe `m_bVisible` à vrai (annulé ici par une interception
+ * mobx, avant que la fenêtre soit créée), note la page, puis calcule sa route (`Routes.Settings[page](...args)`) et la
+ * donne à `m_fnNavigateToPage`, simple propriété du magasin, que l'on remplace le temps de l'appel : on reçoit ainsi la
+ * route exacte sans connaître la table des routes de Steam (plus exportée depuis les modules ES).
+ */
 export function initSteamSettingsRedirect() {
 	const m = steamSettingsModules();
 	if (!m) return;
@@ -91,18 +114,35 @@ export function initSteamSettingsRedirect() {
 	const sym = Object.getOwnPropertySymbols(m.store).find((s) => m.store[s]?.values_ instanceof Map);
 	const visible = sym ? m.store[sym].values_.get('m_bVisible') : null;
 	if (!visible?.intercept_) return;
-	// mobx : on annule le passage à « visible » avant que la fenêtre soit créée
+	let route: string | null = null;
+	let retried = false;
+	const capture = (r: any) => {
+		if (typeof r === 'string') route = r;
+	};
 	visible.intercept_((change: any) => {
 		if (!change.newValue || uiMode !== 7) return change;
-		// la page cible est enregistrée juste après la visibilité
+		route = null;
+		const previous = m.store.m_fnNavigateToPage;
+		m.store.m_fnNavigateToPage = capture;
 		setTimeout(() => {
-			openSteamSettings(m.store.sTargetPage || 'Account');
+			if (m.store.m_fnNavigateToPage === capture) m.store.m_fnNavigateToPage = previous;
+			if (route || retried) {
+				retried = false;
+				showRequested(route);
+				return;
+			}
+			// Ouverte sans page : la dernière page demandée, sinon le compte
+			retried = true;
 			try {
-				(mainWindow() as any)?.SteamClient?.Window?.BringToFront?.();
-			} catch {}
+				m.store.SetVisibleAndNavigate(true, m.store.sTargetPage || 'Account');
+			} catch {
+				retried = false;
+				showRequested(null);
+			}
 		}, 0);
 		return null;
 	});
+	redirecting = true;
 }
 
 /** Contenu d'une page native, rendu par le composant de Steam (sa liste de pages est masquée : c'est notre colonne qui navigue). */

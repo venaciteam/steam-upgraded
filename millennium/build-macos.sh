@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Compile Millennium pour macOS (arm64) et l'empaquette pour Steam Upgraded.
-# Source : l'étiquette officielle de millennium.lock.json, plus les correctifs de millennium/patches/.
+# Source : un commit figé de la branche next de Millennium (COMMIT ci-dessous), plus les correctifs de millennium/patches/ et
+# notre lanceur (millennium/lanceur/). L'étiquette officielle de même version ne suffit pas : sur Mac, la 3.7.0 ne donne
+# pas accès aux pièces internes de Steam (crochet « loopback » ajouté dans next le 2026-12-18).
 # Usage : bash millennium/build-macos.sh
 # Sortie : millennium/dist/millennium-<tag>-macos-arm64.tar.gz (+ .sha256), et l'entrée « macos » de millennium.lock.json à
 #          compléter avec l'adresse du fichier joint à la publication.
-# Prérequis : outils de ligne de commande de Xcode, Rust, Homebrew : cmake ninja openssl@3 oven-sh/bun/bun.
+# Prérequis : outils de ligne de commande de Xcode, Rust, Homebrew : cmake ninja openssl@3 zstd xz oven-sh/bun/bun.
+# OpenSSL, zstd et lzma sont liés en statique (correctif 0003) : l'archive ne charge que des bibliothèques de macOS.
 # Rien n'est signé ni notarisé (choix assumé) : macOS demande une autorisation au premier lancement.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,14 +18,21 @@ export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
 [ "$(uname -m)" = "arm64" ] || { echo "Mac Apple Silicon (arm64) uniquement pour l'instant."; exit 1; }
 for t in git cmake ninja bun cargo brew node; do command -v "$t" >/dev/null || { echo "Outil manquant : $t"; exit 1; }; done
 
+# Millennium next, 2026-12-18, après la fusion du support macOS (PR #841). Ne changer qu'avec de nouveaux essais dans Steam.
+COMMIT="44e655b2958a080d35ace18fd1ff584a2c73fde2"
 TAG=$(node -e "process.stdout.write(require('../millennium.lock.json').tag)")
 NAME="millennium-$TAG-macos-arm64"
 WORK="$HERE/build/Millennium-$TAG"
 OUT="$HERE/dist"
 
-echo "→ Millennium $TAG, sources officielles"
+echo "→ Millennium $TAG, sources officielles (next, commit ${COMMIT:0:8})"
 rm -rf "$WORK"
-git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$TAG" https://github.com/SteamClientHomebrew/Millennium.git "$WORK"
+git init --quiet "$WORK"
+git -C "$WORK" fetch --quiet --depth 1 https://github.com/SteamClientHomebrew/Millennium.git "$COMMIT"
+git -C "$WORK" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+# Le plugin et l'installeur exigent la version exacte de millennium.lock.json : celle que ce commit annonce
+ANNONCEE=$(sed -n 2p "$WORK/scripts/version" | tr -d '[:space:]')
+[ "v${ANNONCEE#v}" = "$TAG" ] || { echo "Le commit $COMMIT s'annonce $ANNONCEE, millennium.lock.json demande $TAG."; exit 1; }
 
 echo "→ Correctifs macOS"
 for p in "$HERE"/patches/*.patch; do
@@ -61,38 +71,57 @@ const avant = "sourceMappingURL=file:///${absMapPath}", apres = "sourceMappingUR
 if (!s.includes(avant)) { console.error("   adresse de la carte des sources introuvable dans " + f); process.exit(1); }
 fs.writeFileSync(f, s.replace(avant, apres));
 ' "$WORK/src/typescript/sdk/rollup.config.js"
-# steam_osx garde en dur la racine des sources (MILLENNIUM_ROOT, repli « dev » qui lit les fichiers du chargeur dans
-# les sources quand ils manquent à côté du binaire) : racine fictive /build à la place, absente des Mac des utilisateurs.
-echo "   $H -> /home, $R -> /build, objets liés, racine des sources de steam_osx, carte des sources du chargeur"
+echo "   $H -> /home, $R -> /build, objets liés, carte des sources du chargeur"
+
+# Sans cible, les compilateurs prennent la version de macOS de la machine qui compile : Millennium n'était garanti que pour
+# celle-ci. 13.3 : première version dont la bibliothèque C++ a tout ce que Millennium utilise (std::format, std::to_chars).
+export MACOSX_DEPLOYMENT_TARGET=13.3
 
 echo "→ Compilation (plusieurs minutes)"
 (
   cd "$WORK"
-  cmake --preset=osx-release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" -DMILLENNIUM_RUN_TESTS_ON_BUILD=OFF \
-    -DMILLENNIUM_REPO_ROOT=/build >"$HERE/build/configure.log" 2>&1 \
+  cmake --preset=osx-arm64-release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" -DMILLENNIUM_BUILD_TESTS=OFF \
+    -DCMAKE_PREFIX_PATH="$(brew --prefix zstd);$(brew --prefix xz)" >"$HERE/build/configure.log" 2>&1 \
     || { tail -20 "$HERE/build/configure.log"; exit 1; }
-  cmake --build build/osx-release -- -j"$(sysctl -n hw.ncpu)" >"$HERE/build/build.log" 2>&1 \
+  cmake --build build/osx-arm64-release --target macos_runtime -- -j"$(sysctl -n hw.ncpu)" >"$HERE/build/build.log" 2>&1 \
     || { grep -E "error|FAILED" "$HERE/build/build.log" | head -20; exit 1; }
 )
 
 echo "→ Archive"
-B="$WORK/build/osx-release"
-T="$WORK/src/typescript"
+B="$WORK/build/osx-arm64-release"
 PKG="$HERE/build/$NAME"
 rm -rf "$PKG"
-mkdir -p "$PKG/runtime/millennium-assets/loader/chunks" "$PKG/app"
-# Même disposition que scripts/macos/install_macos.sh : runtime/ va dans ~/Library/Application Support/Millennium/runtime/<version>,
-# app/ sert de modèle à l'app lanceur (Info.plist, icône), dont l'exécutable pointe vers runtime/steam_osx.
-for f in steam_osx libmillennium.dylib libmillennium_bootstrap.dylib libmillennium_hhx64.dylib libmillennium_child_hook.dylib libmillennium_luavm_x86; do
+mkdir -p "$PKG/runtime" "$PKG/licences"
+# runtime/ va dans ~/Library/Application Support/Millennium/runtime/<étiquette>. La commande « millennium » de next n'est pas
+# livrée : notre lanceur la remplace, sans autorisation de débogage.
+for f in libmillennium.dylib libmillennium_bootstrap.dylib libmillennium_hhx64.dylib libmillennium_child_hook.dylib libmillennium_luavm_x86; do
   install -m 0755 "$B/$f" "$PKG/runtime/$f"
 done
-install -m 0644 "$T/sdk/build/millennium.js" "$PKG/runtime/millennium-assets/loader/millennium.js"
-install -m 0644 "$T/sdk/build/chunks/"chunk-*.js "$PKG/runtime/millennium-assets/loader/chunks/"
-install -m 0644 "$T/.frontend.bin" "$PKG/runtime/millennium-assets/millennium-frontend.js"
-install -m 0644 "$WORK/src/bootstrap/macos/Info.plist.xml" "$PKG/app/Info.plist"
-install -m 0644 "$WORK/src/bootstrap/macos/AppIcon.icns" "$PKG/app/AppIcon.icns"
+"${CC:-cc}" -arch arm64 -Os -Wall -Wextra -Werror -framework CoreFoundation \
+  "$HERE/lanceur/lanceur.c" -o "$PKG/runtime/steam-upgraded-lanceur"
+# Bibliothèques chargées : celles de macOS seulement (même contrôle que scripts/macos/package.sh de la branche next de
+# Millennium). Un chemin vers Homebrew ou un autre dossier de la machine qui compile rendrait Millennium inutilisable
+# ailleurs (cas des versions publiées jusqu'à la 3.6.2).
+echo "→ Bibliothèques chargées : système de macOS uniquement"
+for f in "$PKG"/runtime/*; do
+  [ -f "$f" ] || continue
+  otool -arch all -l "$f" | awk -v binary="${f##*/}" '
+    $1 == "cmd" { load = $2 ~ /DYLIB$/ && $2 != "LC_ID_DYLIB" }
+    load && $1 == "name" && $2 !~ /^\/(usr\/lib|System\/Library)\// { print "   " binary " charge " $2 > "/dev/stderr"; failed = 1 }
+    END { exit failed }' || { echo "Bibliothèque hors système ci-dessus : archive non produite."; exit 1; }
+done
+
+for f in "$PKG"/runtime/*; do
+  for v in $(otool -arch all -l "$f" | awk '$1 == "minos" { print $2 }' | sort -u); do
+    case "$v" in 1[0-3].*) ;; *) echo "${f##*/} demande macOS $v (cible : $MACOSX_DEPLOYMENT_TARGET) : archive non produite."; exit 1 ;; esac
+  done
+done
+
 # Licence de Millennium (MIT) : la mention de copyright accompagne obligatoirement chaque copie
 install -m 0644 "$WORK/LICENSE.md" "$PKG/LICENSE.md"
+# Bibliothèques liées en statique dont la licence demande d'être jointe
+install -m 0644 "$(brew --prefix openssl@3)/LICENSE.txt" "$PKG/licences/OpenSSL.txt"
+install -m 0644 "$(brew --prefix zstd)/LICENSE" "$PKG/licences/zstd.txt"
 cat >"$PKG/NOTICE.md" <<EOF
 # Millennium $TAG pour macOS (arm64)
 
@@ -100,9 +129,11 @@ Millennium : https://github.com/SteamClientHomebrew/Millennium
 Copyright (c) 2026 Project Millennium. Licence MIT : voir LICENSE.md.
 
 Cette compilation n'est pas une publication officielle de Millennium. Elle est faite pour Steam Upgraded
-(https://github.com/venaciteam/steam-upgraded) à partir de l'étiquette officielle $TAG et des correctifs du dossier
-millennium/patches/ de ce dépôt, issus du support macOS de Millennium (PR #841 par iFleey :
-https://github.com/SteamClientHomebrew/Millennium/pull/841).
+(https://github.com/venaciteam/steam-upgraded) à partir du commit $COMMIT de la
+branche next de Millennium, qui contient son support macOS (PR #841 par iFleey :
+https://github.com/SteamClientHomebrew/Millennium/pull/841), et des correctifs du dossier millennium/patches/ de ce
+dépôt. runtime/steam-upgraded-lanceur vient de Steam Upgraded (millennium/lanceur/). OpenSSL et zstd, liés en statique :
+voir licences/.
 
 Non signée et non notarisée par Apple.
 EOF

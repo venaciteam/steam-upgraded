@@ -1,5 +1,7 @@
 // Accès aux données et actions du client Steam (SharedJSContext).
 import { MEMBER_COLORS } from './theme';
+import { findModuleExport } from 'millennium';
+import { src } from './internals';
 import { runPrimary } from './machines';
 
 const w = window as any;
@@ -121,6 +123,35 @@ export function lenderOf(app: any): Member | null {
 	const id = app?.owner_account_id;
 	if (!id || id === myAccountId()) return null;
 	return familyMembers().get(id) || null;
+}
+
+// ---------- Compte ----------
+
+let changeAccountAction: (() => void) | null | undefined;
+
+/**
+ * « Changer de compte… » comme le menu de Steam : fenêtre de choix du compte. `SteamClient.User.ChangeUser` n'existe plus
+ * depuis Steam 1797451042 ; son menu appelle une fonction interne (« function ZI(){ken.Set(!0)} »), exportée par Millennium,
+ * dont on lit le nom dans l'entrée #Menu_ChangeAccount. Repli : redémarrage de Steam sur le choix du compte.
+ */
+export function changeAccount() {
+	const user = w.SteamClient?.User;
+	if (typeof user?.ChangeUser === 'function') return user.ChangeUser();
+	if (changeAccountAction === undefined) {
+		changeAccountAction = null;
+		try {
+			let name = '';
+			findModuleExport((e: any) => {
+				const m = typeof e === 'function' ? src(e).match(/name:[`"]#Menu_ChangeAccount[`"][^{}]*?onClick:\(\)=>([\w$]+)\(\)/) : null;
+				if (m) name = m[1];
+				return !!m;
+			});
+			const shape = name && new RegExp(`^function ${name.replace(/\$/g, '\\$')}\\(\\)\\{[\\w$]+\\.Set\\(!0\\)\\}$`);
+			if (shape) changeAccountAction = findModuleExport((e: any) => typeof e === 'function' && e.name === name && shape.test(src(e))) || null;
+		} catch {}
+	}
+	if (changeAccountAction) return changeAccountAction();
+	user?.RestartToUserChooser?.();
 }
 
 // ---------- Jeux et collections ----------

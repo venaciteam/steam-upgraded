@@ -102,7 +102,12 @@ export function LibraryPage() {
 
 	const recent = useMemo(() => lib.games.filter((g) => g.last > 0).sort((a, b) => b.last - a.last).slice(0, 3), [lib]);
 
-	const sorted = useMemo(() => sortGames(sel.kind === 'native' ? lib.native[sel.id] : lib.games, sort), [lib, sort, sel]);
+	// Une recherche dans « Tous les jeux » trouve aussi les logiciels (rangés à part par Steam, vue « Logiciels »)
+	const withSoftware = !!q && sel.kind === 'view' && sel.id === 'all';
+	const sorted = useMemo(
+		() => sortGames(sel.kind === 'native' ? lib.native[sel.id] : withSoftware ? lib.games.concat(lib.native.software) : lib.games, sort),
+		[lib, sort, sel, withSoftware],
+	);
 
 	const visible = useMemo<Game[]>(() => {
 		const tests = [selectionTest(sel, lib), ...pills.map(pillTest)];
