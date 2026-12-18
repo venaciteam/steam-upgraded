@@ -36,7 +36,8 @@ let started = false;
 async function start() {
 	if (started) return;
 	started = true;
-	initClassAliases();
+	// Table des classes de Millennium lue en local (rapide), jamais plus de 2 s d'attente
+	await Promise.race([initClassAliases().catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
 	// Avant toute écriture de réglages : Core_SetBackendConfig réécrit toute la configuration (voir millennium.ts).
 	// Jamais plus de 1,5 s d'attente, Millennium peut ne pas répondre au premier démarrage.
 	await Promise.race([disableMillenniumSelfUpdate(), new Promise((ok) => setTimeout(ok, 1500))]);
@@ -63,6 +64,10 @@ async function start() {
 	routerHook.addGlobalComponent('steam-upgraded-shell', Shell, 7);
 	// Big Picture : notre en-tête au-dessus du magasin natif
 	routerHook.addGlobalComponent('steam-upgraded-bp-store', BpStoreBar, 4);
+	// Steam (version 1797451042, interface en modules ES) ne redessine plus sa liste de pages quand Millennium y ajoute
+	// les nôtres après son premier affichage : nos pages restaient vides jusqu'à ce que la fenêtre soit recréée.
+	// Millennium (3.7.0) fournit cet appel pour forcer le routeur du bureau à se redessiner.
+	(window as any).MILLENNIUM_STEAM_FORCE_RERENDER?.();
 	initThemeEverywhere();
 	initHistory();
 	initSteamSettingsRedirect();

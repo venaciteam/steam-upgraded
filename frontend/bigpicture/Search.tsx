@@ -146,7 +146,9 @@ export function BpSearch() {
 	const local = useMemo(() => {
 		const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
 		const toolIds = new Set(toolApps().map((a: any) => a.appid));
-		const games: Result[] = allApps()
+		// les logiciels (type-software) sont rangés hors de « Tous les jeux » : on les cherche avec les jeux
+		const software: any[] = w.collectionStore?.GetCollection?.('type-software')?.allApps || [];
+		const games: Result[] = [...allApps(), ...software]
 			.filter((a: any) => !toolIds.has(a.appid) && matches(a.display_name || '', q))
 			.map((a: any) => ({ kind: 'game' as const, key: `g${a.appid}`, name: a.display_name, app: a }))
 			.sort(byName);

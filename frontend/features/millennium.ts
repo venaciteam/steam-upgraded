@@ -38,7 +38,7 @@ export function installableAsset(lock: MillenniumLock, platform: Platform): Mill
  * Par défaut, Millennium installe lui-même ses nouvelles versions au démarrage de Steam, ce qui casserait le figeage.
  * Prend effet au prochain démarrage de Steam (la vérification de Millennium a lieu avant le chargement du plugin).
  *
- * Limite de Millennium 3.6.2 : aucune méthode n'écrit une seule clé de sa configuration ; Core_SetBackendConfig la
+ * Limite de Millennium (3.6.2 comme 3.7.0) : aucune méthode n'écrit une seule clé de sa configuration ; Core_SetBackendConfig la
  * remplace entière, réglages des plugins compris (même config.json). La configuration est donc lue juste avant
  * l'écriture et seuls les deux drapeaux changent, mais une écriture arrivée entre la lecture et l'écriture
  * (pluginConfig.set de ce plugin ou d'un autre) serait perdue. Cela n'arrive qu'une fois par installation (ensuite les
@@ -62,7 +62,7 @@ export async function disableMillenniumSelfUpdate(): Promise<boolean> {
 }
 
 /**
- * Désinstallation en gardant Millennium : rend ses mises à jour automatiques, avec ses valeurs par défaut de la 3.6.2
+ * Désinstallation en gardant Millennium : rend ses mises à jour automatiques, avec ses valeurs par défaut (les mêmes en 3.6.2 et 3.7.0)
  * (rechercher : oui ; à la mise à jour : installer sous Windows, prévenir ailleurs). Seulement si les drapeaux valent
  * encore ce que Steam Upgraded y a mis : un choix fait depuis dans Millennium est gardé. Même limite d'écriture que
  * disableMillenniumSelfUpdate.
@@ -105,7 +105,7 @@ export async function installMillennium(lock: MillenniumLock): Promise<void> {
 	if (!asset) throw new Error(`Millennium ${lock.version} ne peut pas être installé depuis Steam sur ce système.`);
 	const v = parse(await backend.sp_millennium_verify(asset.url, asset.sha256));
 	if (!v?.ok) throw new Error(v?.error || 'Vérification de Millennium impossible.');
-	// Limite connue : Core_UpdateMillennium (3.6.2) ne prend qu'une adresse, qu'il retélécharge sans vérifier d'empreinte ;
+	// Limite connue : Core_UpdateMillennium (3.6.2 comme 3.7.0) ne prend qu'une adresse, qu'il retélécharge sans vérifier d'empreinte ;
 	// il n'installe pas un fichier local (une adresse file:// échoue sur son contrôle du code HTTP). L'archive vérifiée
 	// ci-dessus n'est donc pas celle qui est installée : seule garantie, la même adresse officielle (HTTPS, publication
 	// étiquetée de Millennium) téléchargée quelques secondes plus tard. Rien ne doit s'intercaler entre les deux appels.

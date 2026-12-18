@@ -7,6 +7,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
+use std::process::Stdio;
+#[cfg(target_os = "macos")]
 use std::sync::OnceLock;
 
 #[cfg(target_os = "macos")]
@@ -50,6 +52,12 @@ fn real_mac_paths() -> MacPaths {
 #[cfg(target_os = "macos")]
 /// Nom de l'app lanceur sur macOS : c'est par elle que Steam s'ouvre avec Steam Upgraded.
 pub const LAUNCHER_APP: &str = "Steam Upgraded.app";
+
+/// Client Steam installé par Steam lui-même dans son dossier de données.
+#[cfg(target_os = "macos")]
+fn steam_executable(steam: &Path) -> PathBuf {
+    steam.join("Steam.AppBundle/Steam/Contents/MacOS/steam_osx")
+}
 
 #[cfg(target_os = "macos")]
 pub fn launcher_path() -> PathBuf {
@@ -116,10 +124,13 @@ impl Env {
         #[cfg(windows)]
         let cmd = std::process::Command::new(steam.join("steam.exe")).arg("-shutdown").spawn();
         #[cfg(target_os = "macos")]
-        let cmd = {
-            let _ = steam;
-            std::process::Command::new("/usr/bin/open").args(["-g", "steam://exit"]).spawn()
-        };
+        // Par le programme de Steam lui-même, qui transmet l'adresse au Steam ouvert puis s'arrête : « open steam://exit »
+        // échoue quand l'app Steam d'origine n'est plus dans Applications (rien ne répond alors aux adresses steam://).
+        let cmd = std::process::Command::new(steam_executable(steam)).arg("steam://exit").stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|mut child| {
+            // Attendu à part : terminé mais jamais relevé, il resterait dans la liste des processus sous le nom
+            // « steam_osx », et `steam_running` croirait Steam toujours ouvert.
+            std::thread::spawn(move || child.wait());
+        });
         cmd.map(|_| ()).map_err(|e| format!("Impossible de demander la fermeture de Steam ({e})."))
     }
 
@@ -140,12 +151,15 @@ impl Env {
         // macOS : par l'app lanceur, qui ouvre Steam avec Millennium (l'app Steam d'origine l'ouvrirait sans)
         #[cfg(target_os = "macos")]
         let cmd = {
-            let _ = steam;
             let launcher = launcher_path();
+            let original = Path::new("/Applications/Steam.app");
             if launcher.is_dir() {
                 std::process::Command::new("/usr/bin/open").arg(&launcher).spawn()
+            } else if original.is_dir() {
+                std::process::Command::new("/usr/bin/open").arg(original).spawn()
             } else {
-                std::process::Command::new("/usr/bin/open").args(["-a", "Steam"]).spawn()
+                // App Steam d'origine absente (après une désinstallation de Steam Upgraded) : le client directement
+                std::process::Command::new(steam_executable(steam)).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
             }
         };
         cmd.map(|_| ()).map_err(|e| format!("Impossible de relancer Steam ({e})."))
@@ -209,7 +223,12 @@ fn prepare_simulation_win(scenario: &str, steam: PathBuf) -> Option<PathBuf> {
         "installe" => {
             write(&steam.join("wsock32.dll"), b"");
             write(&steam.join("millennium").join("lib").join("millennium.dll"), b"");
-            write(&steam.join("millennium").join("simulation-version.txt"), b"3.6.2");
+            // crochet du navigateur et son lien, posé par Millennium à son démarrage (retiré à la désinstallation)
+            write(&steam.join("millennium").join("lib").join("millennium.hhx64.dll"), b"crochet");
+            write(&steam.join("bin").join("cef").join("cef.win64").join("version.dll"), b"crochet");
+            // Millennium à jour : la version figée de millennium.lock.json
+            let pinned = crate::millennium::version_string(crate::millennium::pinned_version());
+            write(&steam.join("millennium").join("simulation-version.txt"), pinned.as_bytes());
             write(&steam.join("millennium").join("plugins").join(crate::plugin::STAR_NAME), crate::plugin::STAR);
             write(
                 &steam.join("millennium").join("config").join("config.json"),
@@ -223,7 +242,7 @@ fn prepare_simulation_win(scenario: &str, steam: PathBuf) -> Option<PathBuf> {
             );
             write(
                 &steam.join("millennium").join(crate::plugin::MARKER),
-                br#"{ "pluginVersion": "0.1.0", "millenniumInstalledByInstaller": true, "millenniumFiles": ["wsock32.dll", "millennium/lib/millennium.dll", "millennium/simulation-version.txt"] }"#,
+                br#"{ "pluginVersion": "0.1.0", "millenniumInstalledByInstaller": true, "millenniumFiles": ["wsock32.dll", "millennium/lib/millennium.dll", "millennium/lib/millennium.hhx64.dll", "millennium/simulation-version.txt"] }"#,
             );
             return Some(steam);
         }
@@ -259,7 +278,9 @@ fn prepare_simulation_mac(scenario: &str, base: &Path, steam: &Path) -> Option<P
             write(&m.join("config.json"), other_config);
         }
         "installe" => {
-            runtime("3.6.2");
+            // Millennium à jour : la version figée de millennium.lock.json
+            let pinned = crate::millennium::version_string(crate::millennium::pinned_version());
+            runtime(&pinned);
             write(&m.join("plugins").join(crate::plugin::STAR_NAME), crate::plugin::STAR);
             write(
                 &m.join("config.json"),
@@ -271,7 +292,8 @@ fn prepare_simulation_mac(scenario: &str, base: &Path, steam: &Path) -> Option<P
   }
 }"#,
             );
-            write(&m.join(crate::plugin::MARKER), br#"{ "pluginVersion": "0.1.0", "millenniumInstalledByInstaller": true, "millenniumFiles": ["runtime/v3.6.2"] }"#);
+            let marker = format!(r#"{{ "pluginVersion": "0.1.0", "millenniumInstalledByInstaller": true, "millenniumFiles": ["runtime/v{pinned}"] }}"#);
+            write(&m.join(crate::plugin::MARKER), marker.as_bytes());
             return Some(steam.to_path_buf());
         }
         _ => {}

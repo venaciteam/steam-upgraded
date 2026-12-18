@@ -21,7 +21,7 @@ Steam Upgraded is a Millennium plugin that replaces Steam's interface with a ful
 - **[Download the installer for Windows](https://github.com/venaciteam/steam-upgraded/releases/latest/download/Steam-Upgraded-Setup.exe)**: it handles everything, Millennium included. If in doubt, choose this one.
 - **[Download the plugin only](https://github.com/venaciteam/steam-upgraded/releases/latest/download/com.venacity.steamupgraded.star)**: if Millennium is already installed (see [Manual installation](#installation)).
 
-**Mac with Apple silicon** (M1 or later, macOS 11 or later), with Steam installed and opened once:
+**Mac with Apple silicon** (M1 or later, macOS 13.3 or later), with Steam installed and opened once:
 
 - **[Download the installer for Mac](https://github.com/venaciteam/steam-upgraded/releases/latest/download/Steam-Upgraded-macOS.zip)**: it installs Millennium, the plugin and the "Steam Upgraded" app, which you now use to open Steam.
 
@@ -159,4 +159,4 @@ Code layout:
 
 [MIT](LICENSE) © 2026 Venacity
 
-Steam Upgraded is built on [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, MIT License. The [`millennium/`](millennium/) folder holds Millennium's macOS patches (from [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) by iFleey), under the same license ([text](millennium/LICENSE-Millennium.md)).
+Steam Upgraded is built on [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, MIT License. The [`millennium/`](millennium/) folder builds Millennium for Mac (its macOS support comes from [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) by iFleey) and holds our patches, under the same license ([text](millennium/LICENSE-Millennium.md)).

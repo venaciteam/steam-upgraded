@@ -19,7 +19,7 @@ Steam Upgraded est un plugin pour Millennium qui remplace l'interface de Steam p
 - **[Télécharger l'installeur pour Windows](https://github.com/venaciteam/steam-upgraded/releases/latest/download/Steam-Upgraded-Setup.exe)** : il s'occupe de tout, Millennium compris. En cas de doute, c'est celui-ci.
 - **[Télécharger le plugin seul](https://github.com/venaciteam/steam-upgraded/releases/latest/download/com.venacity.steamupgraded.star)** : si Millennium est déjà installé (voir [Installation manuelle](#installation)).
 
-**Mac avec puce Apple** (M1 et plus récent, macOS 11 ou plus récent), avec Steam installé et ouvert une fois :
+**Mac avec puce Apple** (M1 et plus récent, macOS 13.3 ou plus récent), avec Steam installé et ouvert une fois :
 
 - **[Télécharger l'installeur pour Mac](https://github.com/venaciteam/steam-upgraded/releases/latest/download/Steam-Upgraded-macOS.zip)** : il installe Millennium, le plugin et l'app « Steam Upgraded », par laquelle vous ouvrez désormais Steam.
 
@@ -157,4 +157,4 @@ Organisation du code :
 
 [MIT](LICENSE) © 2026 Venacity
 
-Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient les correctifs macOS de Millennium (issus de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey), sous la même licence ([texte](millennium/LICENSE-Millennium.md)).
+Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient la fabrication de Millennium pour Mac (son support macOS vient de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey) et nos correctifs, sous la même licence ([texte](millennium/LICENSE-Millennium.md)).

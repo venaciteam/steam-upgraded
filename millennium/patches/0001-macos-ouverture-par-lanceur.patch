@@ -1,0 +1,162 @@
+Steam Upgraded : Millennium ajouté à Steam au moment de son ouverture, sans autorisation de macOS.
+
+La commande officielle « millennium » se branche sur un Steam déjà ouvert (task_for_pid) : macOS demande un mot de passe
+quand le mode développeur est coupé, et l'autorisation expire au bout de 10 heures. L'app « Steam Upgraded »
+(../lanceur/lanceur.c) ouvre Steam avec l'amorçage dans DYLD_INSERT_LIBRARIES. L'amorçage reste dans cette liste, parce
+que steam_osx se relance lui-même (execv) à chaque démarrage, et s'en retire dans tous les autres processus ; compilé
+pour arm64, arm64e et x86_64, sinon macOS refuserait de lancer les programmes Intel ouverts par Steam.
+
+Quand Steam redémarre de lui-même, il fait ouvrir son propre dossier (« open -n …/Steam.AppBundle/Steam »), qui n'est pas
+une app : le Finder le recevait et Steam ne revenait pas. L'amorçage remplace ce chemin, et rien d'autre, par notre app.
+
+Millennium : Copyright (c) 2026 Project Millennium, licence MIT (voir ../LICENSE-Millennium.md) ; correctif sous la même
+licence. Appliqué par millennium/build-macos.sh (git apply). Tout ce qui précède la première ligne « diff --git » est ignoré.
+
+diff --git a/src/bootstrap/macos/CMakeLists.txt b/src/bootstrap/macos/CMakeLists.txt
+index 895f4459..91648149 100644
+--- a/src/bootstrap/macos/CMakeLists.txt
++++ b/src/bootstrap/macos/CMakeLists.txt
+@@ -24,7 +24,7 @@ set_target_properties(macos-child-hook PROPERTIES
+ # inserted library has no matching slice. On Apple silicon those processes can
+ # be arm64, arm64e (Apple system binaries) or x86_64 (under Rosetta).
+ if(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+-    set_target_properties(macos-child-hook PROPERTIES OSX_ARCHITECTURES "arm64;arm64e;x86_64")
++    set_target_properties(macos-child-hook macos-bootstrap PROPERTIES OSX_ARCHITECTURES "arm64;arm64e;x86_64")
+ endif()
+ 
+ add_executable(millennium-cli cli/millennium.c cli/native.m)
+diff --git a/src/bootstrap/macos/dylib_bootstrap.cc b/src/bootstrap/macos/dylib_bootstrap.cc
+index 6241be9c..f97823dd 100644
+--- a/src/bootstrap/macos/dylib_bootstrap.cc
++++ b/src/bootstrap/macos/dylib_bootstrap.cc
+@@ -5,10 +5,12 @@
+ #include <mach-o/dyld.h>
+ #include <os/log.h>
+ #include <signal.h>
++#include <spawn.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+ 
++#include <algorithm>
+ #include <string>
+ 
+ typedef int (*millennium_entry_t)(void);
+@@ -26,6 +28,81 @@ static bool is_steam_main_process()
+     return strcmp(name, "steam_osx") == 0;
+ }
+ 
++// Steam Upgraded: the app that opens Steam inserts this library with DYLD_INSERT_LIBRARIES (no task port, so no
++// authorization prompt). It stays in the list because steam_osx runs execv on itself at startup and when it restarts;
++// every other process drops it here, so it never reaches a second generation.
++static std::string inserts_without(const std::string& self, const std::string& hook)
++{
++    const char* existing = getenv("DYLD_INSERT_LIBRARIES");
++    const std::string list = existing ? existing : "";
++    std::string kept;
++    for (size_t begin = 0; begin < list.size();) {
++        const size_t end = std::min(list.find(':', begin), list.size());
++        const std::string entry = list.substr(begin, end - begin);
++        begin = end + 1;
++
++        char resolved[PATH_MAX];
++        if (entry.empty() || (realpath(entry.c_str(), resolved) && (self == resolved || hook == resolved))) continue;
++        if (!kept.empty()) kept += ':';
++        kept += entry;
++    }
++    return kept;
++}
++
++static void drop_self_from_inserts()
++{
++    Dl_info info;
++    char self[PATH_MAX];
++    if (!getenv("DYLD_INSERT_LIBRARIES") || !dladdr((void*)drop_self_from_inserts, &info) || !realpath(info.dli_fname, self)) return;
++    if (const std::string kept = inserts_without(self, ""); !kept.empty()) {
++        setenv("DYLD_INSERT_LIBRARIES", kept.c_str(), 1);
++    } else {
++        unsetenv("DYLD_INSERT_LIBRARIES");
++    }
++}
++
++// Steam Upgraded: to restart, steam_osx spawns `sh -c "sleep 1; open -n '<its own directory>' --args ..."`. Opened by
++// the Steam Upgraded app and not by Steam.app, that directory is ".../Steam.AppBundle/Steam", which is no app to
++// `open`: Finder gets it and Steam never comes back. Only this command is changed, to open the Steam Upgraded app.
++// STEAM_APP_BUNDLE_PATH, where steam_osx reads the directory, stays as is: Steam also updates the app it names.
++static bool g_is_steam_main = false;
++
++static std::string reopen_command(const char* command)
++{
++    const std::string text = command;
++    const std::string open = "open -n '";
++    const std::string target = "/Steam.AppBundle/Steam'";
++    const size_t begin = text.find(open);
++    if (begin == std::string::npos) return "";
++    const size_t path = begin + open.size();
++    const size_t quote = text.find('\'', path);
++    if (quote == std::string::npos || quote + 1 < path + target.size() || text.compare(quote + 1 - target.size(), target.size(), target) != 0) return "";
++
++    std::string app = "-b com.venacity.steamupgraded.lanceur";
++    const char* opened = getenv("STEAM_UPGRADED_APP");
++    if (opened && *opened && !strchr(opened, '\'') && access(opened, F_OK) == 0) app = std::string("'") + opened + "'";
++    return text.substr(0, path - 1) + app + text.substr(quote + 1);
++}
++
++static int bootstrap_posix_spawn(pid_t* pid, const char* path, const posix_spawn_file_actions_t* actions, const posix_spawnattr_t* attributes, char* const argv[], char* const envp[])
++{
++    if (g_is_steam_main && path && strcmp(path, "/bin/sh") == 0 && argv && argv[0] && argv[1] && strcmp(argv[1], "-c") == 0 && argv[2] && !argv[3]) {
++        if (std::string command = reopen_command(argv[2]); !command.empty()) {
++            os_log(g_log, "Steam restarts through the Steam Upgraded app");
++            char* const changed[] = { argv[0], argv[1], command.data(), nullptr };
++            return posix_spawn(pid, path, actions, attributes, changed, envp);
++        }
++    }
++    return posix_spawn(pid, path, actions, attributes, argv, envp);
++}
++
++// dyld does not interpose this image's own calls, so `posix_spawn` above is the real one.
++__attribute__((used)) static struct
++{
++    const void* replacement;
++    const void* replacee;
++} interpose_posix_spawn __attribute__((section("__DATA,__interpose"))) = { (const void*)&bootstrap_posix_spawn, (const void*)&posix_spawn };
++
+ // A browser that started before the bootstrap needs a restart to pick up the hook.
+ // Only the browser Helper is a direct child of steam_osx.
+ static void relaunch_cef_browser()
+@@ -45,8 +122,12 @@ static void relaunch_cef_browser()
+ 
+ __attribute__((constructor)) static void bootstrap_init()
+ {
+-    if (!is_steam_main_process()) return;
++    if (!is_steam_main_process()) {
++        drop_self_from_inserts();
++        return;
++    }
+     g_log = os_log_create("app.steambrew.millennium", "bootstrap");
++    g_is_steam_main = true;
+ 
+     // Resolve "current" once. An update can switch it while Steam starts.
+     Dl_info info;
+@@ -55,6 +136,7 @@ __attribute__((constructor)) static void bootstrap_init()
+         os_log_error(g_log, "could not locate the bootstrap library");
+         return;
+     }
++    const std::string bootstrap = self;  // dirname can modify its argument
+     const std::string release = std::string(dirname(self)) + '/';
+     const auto sibling = [&release](const char* name) -> std::string
+     {
+@@ -70,10 +152,9 @@ __attribute__((constructor)) static void bootstrap_init()
+     }
+ 
+     // Load our hook first so it can remove itself before other libraries copy the list.
+-    if (const char* existing = getenv("DYLD_INSERT_LIBRARIES"); existing && *existing) {
+-        inserts += ':';
+-        inserts += existing;
+-    }
++    const std::string others = inserts_without(bootstrap, inserts);
++    inserts += ':' + bootstrap;
++    if (!others.empty()) inserts += ':' + others;
+     setenv("DYLD_INSERT_LIBRARIES", inserts.c_str(), 1);
+     setenv("MILLENNIUM_RUNTIME_PATH", runtime.c_str(), 1);
+     setenv("MILLENNIUM_HOOK_HELPER_PATH", helper_hook.c_str(), 1);

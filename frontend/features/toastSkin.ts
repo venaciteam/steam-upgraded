@@ -32,6 +32,10 @@ function watch(popup: any) {
 	};
 	const paint = () => {
 		const doc: Document = win.document;
+		// Interface en modules ES : le body ne porte plus que le hachage de DesktopToastContainer, absent de la table des
+		// classes de Millennium ; on lui rend le nom visé par notre feuille.
+		if (doc.body && !doc.body.classList.contains('DesktopToastContainer') && doc.querySelector('.DesktopToastPopup'))
+			doc.body.classList.add('DesktopToastContainer');
 		const img = doc.querySelector('.Panel img') as HTMLImageElement | null;
 		const url = img?.currentSrc || img?.src || '';
 		const val = url ? `url("${url.replace(/"/g, '%22')}")` : '';

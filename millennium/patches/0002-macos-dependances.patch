@@ -1,0 +1,29 @@
+Steam Upgraded : nghttp2, brotli et libidn2 désactivés au lieu d'être liés.
+
+Jamais utilisés par nos compilations Mac précédentes ; les désactiver évite deux paquets Homebrew de plus, et empêche
+curl de prendre ceux qui seraient installés sur la machine qui compile.
+
+Millennium : Copyright (c) 2026 Project Millennium, licence MIT (voir ../LICENSE-Millennium.md) ; correctif sous la même
+licence. Appliqué par millennium/build-macos.sh (git apply). Tout ce qui précède la première ligne « diff --git » est ignoré.
+
+diff --git a/scripts/cmake/macos_runtime_deps.cmake b/scripts/cmake/macos_runtime_deps.cmake
+index 86305283..ea450420 100644
+--- a/scripts/cmake/macos_runtime_deps.cmake
++++ b/scripts/cmake/macos_runtime_deps.cmake
+@@ -12,9 +12,6 @@ endfunction()
+ 
+ static_library(OPENSSL_SSL_LIBRARY OPENSSL_INCLUDE_DIR ssl PATHS "${OPENSSL_ROOT_DIR}/lib" NO_DEFAULT_PATH)
+ static_library(OPENSSL_CRYPTO_LIBRARY OPENSSL_INCLUDE_DIR crypto PATHS "${OPENSSL_ROOT_DIR}/lib" NO_DEFAULT_PATH)
+-static_library(NGHTTP2_LIBRARY NGHTTP2_INCLUDE_DIR nghttp2)
+-static_library(BROTLIDEC_LIBRARY BROTLI_INCLUDE_DIR brotlidec)
+-static_library(BROTLICOMMON_LIBRARY BROTLI_INCLUDE_DIR brotlicommon)
+ static_library(ZSTD_LIBRARY ZSTD_INCLUDE_DIR zstd)
+ static_library(LIBLZMA_LIBRARY LIBLZMA_INCLUDE_DIR lzma)
+ 
+@@ -28,3 +25,6 @@ set(ZSTD_LIBRARIES "${ZSTD_LIBRARY}")
+ set(MZ_OPENSSL OFF)
+ set(USE_APPLE_SECTRUST ON)
+ set(USE_APPLE_IDN ON)
++set(USE_LIBIDN2 OFF)
++set(USE_NGHTTP2 OFF)
++set(CURL_BROTLI OFF)

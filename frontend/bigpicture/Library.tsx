@@ -24,7 +24,8 @@ function railItems(lib: Library): RailItem[] {
 	const items: RailItem[] = VIEWS.map((v) => ({ id: v.id, label: v.label, test: viewTest(v.id as ViewId) }));
 	const fav = lib.collections.find((c) => c.id === 'favorite');
 	if (fav) items.push({ id: 'favorite', label: 'Favoris', test: (g) => fav.ids.has(g.appid) });
-	// les bandes-son ne sont pas dans « Tous les jeux » : vue à part, en pochettes carrées
+	// logiciels et bandes-son ne sont pas dans « Tous les jeux » : vues à part (bandes-son en pochettes carrées)
+	if (lib.native.software.length) items.push({ id: 'software', label: 'Logiciels', test: () => false });
 	if (lib.native.music.length) items.push({ id: 'music', label: 'Bandes-son', test: () => false });
 	return items;
 }
@@ -102,10 +103,21 @@ export function BpLibrary() {
 	const [view, setView] = useState(lastView);
 	const [sort, setSort] = useState<SortId>(lastSort);
 	const rail = useMemo(() => railItems(lib), [lib]);
-	const counts = useMemo(() => new Map(rail.map((r) => [r.id, r.id === 'music' ? lib.native.music.length : lib.games.filter(r.test).length])), [rail, lib]);
+	const counts = useMemo(
+		() => new Map(rail.map((r) => [r.id, r.id === 'music' ? lib.native.music.length : r.id === 'software' ? lib.native.software.length : lib.games.filter(r.test).length])),
+		[rail, lib],
+	);
 	const current = rail.find((r) => r.id === view) || rail[0];
 	const albums = current.id === 'music';
-	const games = useMemo(() => (albums ? [...lib.native.music].sort((a, b) => a.name.localeCompare(b.name, 'fr')) : sortGames(lib.games.filter(current.test), sort)), [lib, current, sort, albums]);
+	const games = useMemo(
+		() =>
+			albums
+				? [...lib.native.music].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+				: current.id === 'software'
+					? sortGames(lib.native.software, sort)
+					: sortGames(lib.games.filter(current.test), sort),
+		[lib, current, sort, albums],
+	);
 	const focusId = games.some((g) => g.appid === lastFocus) ? lastFocus : games[0]?.appid;
 
 	const pickView = (id: string) => {

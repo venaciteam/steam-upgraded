@@ -19,7 +19,7 @@ const NOT_OURS = ':not([class*="spbp-"])';
 const BP_CSS = `
 /* Police et couleurs de fond des écrans natifs */
 .GamepadPage,.BasicFooter,.Header.GamepadMode,.GamepadDialogContent,.ModalPosition,.gamepaddialog_ModalPosition,.PagedSettingsDialog{font-family:var(--sp-font) !important;}
-.BasicHome.OpaqueBackground,.GamepadPage.DialogBackground{background:var(--sp-bg) !important;}
+.BasicHome.OpaqueBackground,.GamepadPage.DialogBackground,.GamepadPage:has(.PagedSettingsDialog){background:var(--sp-bg) !important;}
 .GamepadPage .DialogBackground,.PagedSettingsDialog_PageListColumn{background:var(--sp-bg) !important;}
 .PagedSettingsDialog,.PagedSettingDialog_ContentColumn,.PagedSettingsDialog_PageContent{background:transparent !important;}
 
@@ -102,9 +102,15 @@ const BP_CSS = `
  */
 let kbClasses: any;
 
+/** Interface en modules ES (Steam 1797451042) : le clavier n'a plus aucun nom de classe lisible, ni chez Steam ni dans
+ *  la table de Millennium. tagKeyboard() pose nos propres noms sur le clavier affiché ; les états viennent de son
+ *  composant React (`state.toggleStates`). */
+const KB_LIVE: Record<string, string> = { ToggleOn: 'spbp-kb-on', ToggleOneShot: 'spbp-kb-oneshot', ShiftedLabel: 'spbp-kb-sub' };
+const esmBuild = () => !w.webpackChunksteamui;
+
 function keyboardCss(): string {
-	kbClasses ||= findClassModule((c: any) => c.Keyboard && c.KeyboardKey && c.KeyboardKeyHitArea);
-	const m: any = kbClasses || {};
+	if (!esmBuild()) kbClasses ||= findClassModule((c: any) => c.Keyboard && c.KeyboardKey && c.KeyboardKeyHitArea);
+	const m: any = kbClasses || (esmBuild() ? KB_LIVE : {});
 	const cls = (k: string) => (m[k] ? `.${m[k]}` : '');
 	const key = '.VirtualKeyboardContainer .Keyboard .KeyboardKey';
 	const hit = (keys: string[]) => keys.map((k) => `.VirtualKeyboardContainer [data-key${k.endsWith('*') ? `^="${k.slice(0, -1)}"` : `="${k}"`}] > .KeyboardKey`).join(',');
@@ -414,12 +420,78 @@ function watchPowerMenu(doc: Document) {
 
 let kbCss: string | undefined;
 
+/** Composant React du clavier (méthode RenderKey, état toggleStates), depuis un élément du clavier. */
+function keyboardComponent(el: Element | null): any {
+	if (!el) return null;
+	const k = Object.keys(el).find((x) => x.startsWith('__reactFiber'));
+	let f = k ? (el as any)[k] : null;
+	for (let i = 0; f && i < 60; i++, f = f.return) {
+		const sn = f.stateNode;
+		if (sn && typeof sn.RenderKey === 'function' && sn.state?.toggleStates) return sn;
+	}
+	return null;
+}
+
+const addCls = (el: Element | null | undefined, c: string) => el && !el.classList.contains(c) && el.classList.add(c);
+const setCls = (el: Element, c: string, on: boolean) => el.classList.contains(c) !== on && el.classList.toggle(c, on);
+
+/** Pose nos noms (Keyboard, KeyboardKeyHitArea, KeyboardKey, états de Maj, libellés secondaires) sur le clavier affiché. */
+function tagKeyboard(doc: Document) {
+	const box = doc.querySelector('.VirtualKeyboardContainer');
+	if (!box) return;
+	addCls(box.querySelector('[class*="Layout_"]'), 'Keyboard');
+	const hits = [...box.querySelectorAll('[data-key]')];
+	// classe de base d'une touche : la plus fréquente parmi les premiers enfants des zones de touche
+	const count = new Map<string, number>();
+	for (const h of hits)
+		for (const c of h.firstElementChild?.classList || [])
+			if (!/^(Col_|KeyTheme_|Keyboard|spbp-)/.test(c)) count.set(c, (count.get(c) || 0) + 1);
+	const base = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+	if (!base) return;
+	for (const h of hits) {
+		const key = h.firstElementChild;
+		if (!key?.classList.contains(base)) continue;
+		addCls(h, 'KeyboardKeyHitArea');
+		addCls(key, 'KeyboardKey');
+		// libellés secondaires (Maj, AltGr) : les seuls à porter une classe
+		for (const span of key.querySelectorAll('span')) if (span.classList.length) addCls(span, KB_LIVE.ShiftedLabel);
+	}
+	const toggles = keyboardComponent(hits[0] || null)?.state?.toggleStates || {};
+	for (const name of ['Shift', 'CapsLock', 'AltGr']) {
+		const flags = Number(toggles[name]) || 0;
+		for (const key of box.querySelectorAll(`[data-key="${name}"] > .KeyboardKey`)) {
+			setCls(key, KB_LIVE.ToggleOn, !!(flags & 1));
+			setCls(key, KB_LIVE.ToggleOneShot, !(flags & 1) && !!(flags & 6));
+		}
+	}
+}
+
+const kbWatched = new WeakSet<Document>();
+/** Repose les noms à chaque changement du clavier (ouverture, Maj, disposition). */
+function watchKeyboard(doc: Document) {
+	if (!esmBuild() || kbWatched.has(doc) || !doc.body) return;
+	kbWatched.add(doc);
+	let pending = false;
+	const Observer = (doc.defaultView as any)?.MutationObserver || MutationObserver;
+	new Observer(() => {
+		if (pending || !doc.querySelector('.VirtualKeyboardContainer')) return;
+		pending = true;
+		queueMicrotask(() => {
+			pending = false;
+			try {
+				tagKeyboard(doc);
+			} catch {}
+		});
+	}).observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+}
+
 function paint() {
 	const main = bpWindow();
 	if (!main) return;
 	const s = getSettings();
 	const v = vars();
-	if (!kbCss || !kbClasses) kbCss = keyboardCss();
+	if (!kbCss || (!kbClasses && !esmBuild())) kbCss = keyboardCss();
+	watchKeyboard(main.document);
 	ensureStyle(main.document, 'spbp-native', v + BP_CSS + kbCss + POWER_CSS);
 	main.document.documentElement.classList.toggle('spbp-squircle', s.forme === 'squircle');
 	watchPowerMenu(main.document);

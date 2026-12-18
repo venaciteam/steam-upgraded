@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { goBack, goForward, usePath } from '../core/history';
 import { openPopupWindow, PopupWindow } from '../core/popupWindow';
-import { mainWindow, navigate, openSteamWeb, PRESENCE, presenceState, ROUTES, schedulePresenceReturn, selfPersona, setPresence } from '../core/steam';
+import { changeAccount, mainWindow, navigate, openSteamWeb, PRESENCE, presenceState, ROUTES, schedulePresenceReturn, selfPersona, setPresence } from '../core/steam';
 import { setSetting, useSettings } from '../core/settings';
 import { beforeNextFrame } from '../core/transitions';
 import { requestUpdatesPage, useUpdateAvailable } from '../features/updates';
@@ -313,7 +313,7 @@ function AccountMenu({ onPresence, close }: { onPresence: (state: number) => voi
 			<button type="button" role="menuitem" className="sp-pop-item" onClick={act(() => openSteamWeb('https://store.steampowered.com/account/preferences/'))}>Préférences du magasin</button>
 			<button type="button" role="menuitem" className="sp-pop-item" onClick={act(() => openSteamWeb('https://store.steampowered.com/account/history/'))}>Mon portemonnaie</button>
 			<div className="sp-sep" />
-			<button type="button" role="menuitem" className="sp-pop-item" onClick={act(() => w.SteamClient.User.ChangeUser())}>Changer de compte…</button>
+			<button type="button" role="menuitem" className="sp-pop-item" onClick={act(() => changeAccount())}>Changer de compte…</button>
 			{confirmLogout ? (
 				<button type="button" role="menuitem" className="sp-pop-item" style={{ color: 'var(--sp-busy)', fontWeight: 700 }} onClick={act(() => w.SteamClient.User.SignOutAndRestart())}>
 					Confirmer : se déconnecter et redémarrer Steam

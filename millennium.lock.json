@@ -1,19 +1,19 @@
 {
-	"version": "3.6.2",
-	"tag": "v3.6.2",
+	"version": "3.7.0",
+	"tag": "v3.7.0",
 	"windows": {
-		"url": "https://github.com/SteamClientHomebrew/Millennium/releases/download/v3.6.2/millennium-v3.6.2-windows-x86_64.zip",
-		"size": 4003247,
-		"sha256": "cd78cf680563491d24f58a4fc948dcfc7cb3b38523ac80162845e52b06151cc2"
+		"url": "https://github.com/SteamClientHomebrew/Millennium/releases/download/v3.7.0/millennium-v3.7.0-windows-x86_64.zip",
+		"size": 4765800,
+		"sha256": "d85efc841fa92780823cc9c58d2041667d440e86a61857a231f9af329c04c31c"
 	},
 	"linux": {
-		"url": "https://github.com/SteamClientHomebrew/Millennium/releases/download/v3.6.2/millennium-v3.6.2-linux-x86_64.tar.gz",
-		"size": 8790550,
-		"sha256": "95bda40184dd6437da1668060ec5961c762f3c1e59923f53380e43d4e720f359"
+		"url": "https://github.com/SteamClientHomebrew/Millennium/releases/download/v3.7.0/millennium-v3.7.0-linux-x86_64.tar.gz",
+		"size": 20873630,
+		"sha256": "e25d567a7bad89d131b1e9f411fe9e38e880199bc4549f2cfb7a73de4b5cbe7c"
 	},
 	"macos": {
-		"url": "https://github.com/venaciteam/steam-upgraded/releases/download/v0.2.7/millennium-v3.6.2-macos-arm64.tar.gz",
-		"size": 3382840,
-		"sha256": "b09f330465c3d0a91f1989d594e032e376e444984dfcabc71a27acab1bbd01ac"
+		"url": "https://github.com/venaciteam/steam-upgraded/releases/download/v0.3.1/millennium-v3.7.0-macos-arm64.tar.gz",
+		"size": 6476991,
+		"sha256": "eafe2f4f67f4d8414957d40b9f7a3a8755c00bfd06d2d36ff63a8b9279b31213"
 	}
 }

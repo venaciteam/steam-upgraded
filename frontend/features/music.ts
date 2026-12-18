@@ -13,10 +13,21 @@ export function isSoundtrack(appid: number): boolean {
 	return appById(appid)?.app_type === MUSIC_APP_TYPE;
 }
 
-/** Pochettes carrées de l'album (copie locale de Steam d'abord). */
+/** Pochettes carrées de l'album (copie locale de Steam d'abord). Depuis Steam 1797451042, les fonctions sont au pluriel
+ *  et renvoient des listes (GetCachedAlbumCoverURLs, GetAlbumCoverURLsForApp). */
 export function albumCovers(app: any): string[] {
 	const store = w.appStore;
-	return [store?.GetCachedAlbumCoverURL?.(app), store?.GetAlbumCoverURLForApp?.(app)].filter(Boolean) as string[];
+	const list = (v: any): any[] => (Array.isArray(v) ? v : v ? [v] : []);
+	const call = (plural: string, single: string) => {
+		try {
+			return list(typeof store?.[plural] === 'function' ? store[plural](app) : store?.[single]?.(app));
+		} catch {
+			return [];
+		}
+	};
+	return [...call('GetCachedAlbumCoverURLs', 'GetCachedAlbumCoverURL'), ...call('GetAlbumCoverURLsForApp', 'GetAlbumCoverURLForApp')].filter(
+		(u) => typeof u === 'string' && !!u,
+	);
 }
 
 const smallCovers = new Map<string, Promise<string>>();
@@ -120,14 +131,16 @@ export const Repeat = { None: 0, All: 1, Once: 2 } as const;
 export type Playback = { appid: number; track: number; status: number; repeat: number; shuffle: boolean; volume: number; lengthMs: number };
 
 let store: any = null;
-let lastSearch = 0;
+let searched = false;
+let listening = false;
+let ownState: any;
 
-/** Magasin de lecture de Steam (celui de son propre lecteur). Seul un magasin trouvé est gardé : le module de Steam
- * peut se charger après le premier appel (nouvelle recherche toutes les 5 s au plus, elle parcourt tous les modules). */
+/** Magasin de lecture de Steam (celui de son propre lecteur), exporté par l'ancienne interface (webpack) seulement.
+ *  Cherché une fois : avec l'interface en modules ES (Steam 1797451042), son instance n'est plus exportée, et mobx recopie
+ *  ses accesseurs sur l'instance (pas de capture possible par le prototype, voir core/internals.ts). */
 function musicStore(): any {
-	if (store) return store;
-	if (Date.now() - lastSearch < 5000) return null;
-	lastSearch = Date.now();
+	if (store || searched) return store;
+	searched = true;
 	try {
 		store = findModuleExport((e: any) => e && typeof e === 'object' && typeof e.updatePlaybackState === 'function' && 'currentActiveTrack' in e) || null;
 	} catch {
@@ -136,8 +149,28 @@ function musicStore(): any {
 	return store;
 }
 
+/** État brut de la lecture : celui du magasin de Steam s'il est exporté, sinon le nôtre, tenu par la même API que lui
+ *  (`RegisterForMusicPlaybackChanges` rappelle aussitôt avec l'état courant, `false` quand rien n'a été lancé). */
+function rawPlayback(): any {
+	const st = musicStore();
+	if (st) return st.m_playbackState;
+	if (!listening) {
+		listening = true;
+		try {
+			w.SteamClient?.Music?.RegisterForMusicPlaybackChanges?.((state: any) => {
+				ownState = state || undefined;
+			});
+		} catch {}
+		// Tests sans album téléchargé : window.__steamUpgradedPlayback({ uSoundtrackAppId, nActiveTrack, ePlaybackStatus… }), puis (undefined)
+		w.__steamUpgradedPlayback = (state: any) => {
+			ownState = state || undefined;
+		};
+	}
+	return ownState;
+}
+
 function readPlayback(): Playback | null {
-	const s = musicStore()?.m_playbackState;
+	const s = rawPlayback();
 	if (!s || !s.uSoundtrackAppId) return null;
 	return {
 		appid: Number(s.uSoundtrackAppId),

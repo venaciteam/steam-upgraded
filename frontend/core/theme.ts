@@ -466,15 +466,20 @@ body.sp-has-player .sp-root{padding-bottom:110px;}
 .DesktopUI :is(.sp-steamset,.AppProperties) .FieldLabel,.DesktopUI :is(.sp-steamset,.AppProperties) .EntryLabel{color:var(--sp-text) !important;font-weight:700 !important;font-size:14px !important;}
 .DesktopUI :is(.sp-steamset,.AppProperties) :is(.FieldDescription,.EntryValue,.SettingsDialogBodyText,.SettingsDialogDescriptionText,.DialogBodyText,.SecondaryText,.Detail){color:var(--sp-muted) !important;}
 .DesktopUI :is(.sp-steamset,.AppProperties) .FieldDescription{font-size:12px !important;line-height:1.45 !important;}
+/* Bloc à part (ex. Téléchargements › « Programmation des mises à jour des jeux ») : même carte que les lignes */
+.DesktopUI :is(.sp-steamset,.AppProperties) .FakeContainer{background:var(--sp-surface) !important;border:1px solid var(--sp-line) !important;border-radius:var(--sp-r-lg) !important;margin:12px 0 !important;padding:14px 22px !important;box-shadow:none !important;}
+.DesktopUI :is(.sp-steamset,.AppProperties) .FakeContainer > .SettingsDialogBodyText:first-child{color:var(--sp-text) !important;font-weight:700 !important;font-size:14px !important;margin-bottom:4px;}
+.DesktopUI :is(.sp-steamset,.AppProperties) .FakeContainer > .SettingsDialogBodyText:not(:first-child){font-size:12px !important;line-height:1.45 !important;}
 .DesktopUI :is(.sp-steamset,.AppProperties) :is(.SettingsDialogSubHeader,.DialogSubHeader,.Title){color:var(--sp-text) !important;font-size:17px !important;font-weight:800 !important;text-transform:none !important;letter-spacing:0 !important;margin-top:22px !important;}
 .DesktopUI :is(.SettingsLink,a){color:var(--sp-accent) !important;}
-/* Interrupteurs : même pilule que les nôtres (.sp-switch) */
-.DesktopUI .Toggle{position:relative !important;flex:none;width:46px !important;height:26px !important;min-width:46px !important;}
+/* Interrupteurs : même pilule que les nôtres (.sp-switch). :not(.Field) : avec l'interface en modules ES, la table des
+   classes nomme aussi « Toggle » la ligne entière (Field) qui contient l'interrupteur. */
+.DesktopUI .Toggle:not(.Field){position:relative !important;flex:none;width:46px !important;height:26px !important;min-width:46px !important;}
 .DesktopUI .ToggleRail{position:absolute !important;inset:0 !important;width:auto !important;height:auto !important;box-sizing:border-box;border-radius:13px !important;border:1px solid var(--sp-line) !important;background:var(--sp-surface2) !important;corner-shape:round !important;transition:background .15s,border-color .15s;}
-.DesktopUI .Toggle.On .ToggleRail{background:var(--sp-accent) !important;border-color:var(--sp-accent) !important;box-shadow:var(--sp-glow);}
+.DesktopUI .Toggle.On:not(.Field) .ToggleRail{background:var(--sp-accent) !important;border-color:var(--sp-accent) !important;box-shadow:var(--sp-glow);}
 .DesktopUI .ToggleSwitch{position:absolute !important;top:4px !important;left:4px !important;width:18px !important;height:18px !important;margin:0 !important;border-radius:50% !important;background:var(--sp-muted) !important;box-shadow:none !important;transform:none !important;transition:left .15s,background .15s !important;corner-shape:round !important;}
-.DesktopUI .Toggle.On .ToggleSwitch{left:24px !important;background:var(--sp-accent-ink) !important;}
-.DesktopUI .Toggle.Disabled{opacity:.45;}
+.DesktopUI .Toggle.On:not(.Field) .ToggleSwitch{left:24px !important;background:var(--sp-accent-ink) !important;}
+.DesktopUI .Toggle.Disabled:not(.Field){opacity:.45;}
 .DesktopUI .ToggleRail::before,.DesktopUI .ToggleRail::after{display:none !important;}
 /* Curseurs et boutons segmentés (volume, seuil de transmission…) */
 .DesktopUI .SliderTrack::before{background:var(--sp-accent) !important;}
@@ -486,7 +491,7 @@ body.sp-has-player .sp-root{padding-bottom:110px;}
 /* Listes déroulantes, champs, boutons */
 .DesktopUI .DialogDropDown{height:40px !important;min-height:40px;padding:0 12px 0 14px !important;display:flex !important;align-items:center;gap:10px;border-radius:var(--sp-r-sm) !important;border:1px solid var(--sp-line) !important;background:var(--sp-surface2) !important;color:var(--sp-text) !important;font-weight:600 !important;box-shadow:none !important;}
 .DesktopUI .DialogDropDown:hover{border-color:var(--sp-accent) !important;}
-.DesktopUI .DialogDropDown_Arrow{color:var(--sp-muted) !important;fill:var(--sp-muted) !important;}
+.DesktopUI .DialogDropDown_Arrow,.DesktopUI .DialogDropDown_Arrow svg,.DesktopUI .DialogDropDown_Arrow svg *{color:var(--sp-muted) !important;fill:var(--sp-muted) !important;}
 .DesktopUI :is(.DialogInput,.DialogTextInputBase,textarea){box-sizing:border-box !important;height:auto;min-height:42px;padding:0 14px !important;border-radius:var(--sp-r-sm) !important;border:1px solid var(--sp-line) !important;background:var(--sp-surface2) !important;color:var(--sp-text) !important;box-shadow:none !important;outline:0 !important;}
 .DesktopUI :is(.DialogInput,.DialogTextInputBase,textarea):focus{border-color:var(--sp-accent) !important;}
 .DesktopUI .DialogButton{min-height:38px;padding:0 16px !important;border-radius:var(--sp-r-sm) !important;border:1px solid var(--sp-line) !important;background:var(--sp-surface2) !important;color:var(--sp-text) !important;font-weight:600 !important;box-shadow:none !important;text-shadow:none !important;}
