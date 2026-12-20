@@ -1,6 +1,6 @@
 # Steam Upgraded
 
-**A new interface for the Steam client, in desktop mode and in Big Picture.** Powered by [Millennium](https://steambrew.app/).
+**A new interface for the Steam client, in desktop mode and in Big Picture.** Powered by [Millennium](https://steambrew.app/). Website: **[upgraded.vena.city](https://upgraded.vena.city)** (in French).
 
 *[Version française](README.md)*
 
