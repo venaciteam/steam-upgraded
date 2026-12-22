@@ -155,6 +155,8 @@ Organisation du code :
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Venacity
+Steam Upgraded est un logiciel libre et gratuit, sous licence [GPL v3 ou ultérieure](LICENSE), avec une [exception](EXCEPTION.md) qui l'autorise à fonctionner dans le client Steam. © 2026 Venacity
 
-Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient la fabrication de Millennium pour Mac (son support macOS vient de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey) et nos correctifs, sous la même licence ([texte](millennium/LICENSE-Millennium.md)).
+Les versions publiées jusqu'à la 0.3.1 l'ont été sous licence MIT et le restent.
+
+Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient la fabrication de Millennium pour Mac (son support macOS vient de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey) et nos correctifs, sous licence MIT eux aussi ([texte](millennium/LICENSE-Millennium.md)).
