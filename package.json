@@ -1,4 +1,5 @@
 {
+  "license": "GPL-3.0-or-later",
   "scripts": {
     "dev": "./node_modules/.bin/starlight watch",
     "build": "./node_modules/.bin/starlight pack",
