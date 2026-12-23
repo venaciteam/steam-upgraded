@@ -17,7 +17,6 @@ button:disabled{cursor:default;opacity:.4}
 
 /* Barre de titre */
 .tb{height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
-.logo-bg{fill:var(--accent)}.logo-fg{stroke:var(--ink)}
 .tb-name{font-weight:800;font-size:13px}
 .tb-sub{font-size:12px;color:var(--muted)}
 .sim{padding:3px 9px;border-radius:9px;background:var(--surface2);border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--accent)}

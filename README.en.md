@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/logo.png" alt="Steam Upgraded logo" width="112">
+  <img src="assets/logo/steam-upgraded-512.png" alt="Steam Upgraded logo" width="112">
 </p>
 
 <h1 align="center">Steam Upgraded</h1>
