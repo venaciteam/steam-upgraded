@@ -141,6 +141,8 @@ Vos réglages et les relevés de temps de jeu (qui servent au graphique de la fi
 
 Les bugs et les idées sont les bienvenus dans les [issues](../../issues) du dépôt (un compte GitHub est nécessaire, et une issue est publique). Indiquez votre système, la version de Steam Upgraded et celle de Millennium (**Paramètres › Mises à jour**), et les étapes pour reproduire le problème.
 
+Sans compte GitHub, ou pour un message privé : contact@vena.city.
+
 ## Pour développer
 
 Prérequis : [Millennium](https://github.com/SteamClientHomebrew/Millennium) dans la version de `millennium.lock.json`, [Bun](https://bun.sh/) ou Node.js, et Rust pour l'installeur.

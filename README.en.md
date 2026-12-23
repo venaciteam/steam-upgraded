@@ -143,6 +143,8 @@ Your settings and playtime records (used for the chart on a game's page) stay on
 
 Bugs and ideas are welcome in the repository's [issues](../../issues) (you need a GitHub account, and issues are public). Include your system, the versions of Steam Upgraded and Millennium (**Paramètres › Mises à jour**), and the steps to reproduce the problem.
 
+Without a GitHub account, or for a private message: contact@vena.city.
+
 ## For developers
 
 Requirements: [Millennium](https://github.com/SteamClientHomebrew/Millennium) in the version from `millennium.lock.json`, [Bun](https://bun.sh/) or Node.js, and Rust for the installer.
