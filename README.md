@@ -1,8 +1,18 @@
-# Steam Upgraded
+<p align="center">
+  <img src="media/logo.png" alt="Logo de Steam Upgraded" width="112">
+</p>
 
-**Une nouvelle interface pour le client Steam, en mode bureau comme en Big Picture.** Powered by [Millennium](https://steambrew.app/). Site : **[upgraded.vena.city](https://upgraded.vena.city)**.
+<h1 align="center">Steam Upgraded</h1>
 
-*[English version](README.en.md)*
+<p align="center">
+  <strong>Une nouvelle interface pour le client Steam, en mode bureau comme en Big Picture.</strong><br>
+  Powered by <a href="https://steambrew.app/">Millennium</a> · Windows et Mac
+</p>
+
+<p align="center">
+  <a href="https://upgraded.vena.city"><strong>upgraded.vena.city</strong></a><br>
+  <a href="README.en.md">English</a> · <strong>Français</strong>
+</p>
 
 Steam Upgraded est un plugin pour Millennium qui remplace l'interface de Steam par une interface entièrement repensée, en français : bibliothèque, fiches de jeu, magasin, paramètres, téléchargements, contacts, Big Picture… Vos jeux, votre compte et vos réglages Steam ne changent pas : seul l'affichage change, et tout revient comme avant à la désinstallation.
 
@@ -37,7 +47,7 @@ Le message du système au premier lancement et les étapes : voir [Installation]
 | **Fiche d'un jeu** | **Magasin** |
 | ![Big Picture : fiche d'un jeu](media/bp-fiche.jpg) | ![Big Picture : magasin](media/bp-magasin.jpg) |
 
-## Ce que ça apporte
+## Ce que fait Steam Upgraded
 
 **En mode bureau**
 
@@ -120,16 +130,20 @@ Dans les deux cas, Steam retrouve son interface d'origine.
 
 Steam Upgraded ne collecte rien et n'envoie rien à son auteur. Il n'a pas de serveur. Il contacte uniquement :
 
-- **Steam** (magasin, prix, liste de souhaits, images des jeux), comme le client Steam lui-même ;
-- **SteamGridDB**, seulement si vous avez saisi une clé et que vous cherchez des visuels ;
+- **Steam** (magasin, prix, liste de souhaits, images des jeux), comme le client Steam lui-même ; l'éditeur d'un jeu peut aussi héberger ailleurs une image de ses actualités ;
+- **SteamGridDB**, seulement si vous avez saisi une clé : pour la vérifier, puis quand vous cherchez des visuels ;
 - **Google Fonts**, pour charger la police Manrope de l'interface ;
-- **GitHub**, depuis l'installeur uniquement, pour télécharger Millennium.
+- **GitHub** : le plugin y cherche ses mises à jour (peu après le démarrage de Steam, toutes les six heures, et quand vous ouvrez **Paramètres › Mises à jour**) et les télécharge quand vous les installez, avec Millennium si besoin ; l'installeur y télécharge Millennium.
 
 Vos réglages et les relevés de temps de jeu (qui servent au graphique de la fiche d'un jeu) restent sur votre ordinateur.
 
+## Signaler un problème
+
+Les bugs et les idées sont les bienvenus dans les [issues](../../issues) du dépôt (un compte GitHub est nécessaire, et une issue est publique). Indiquez votre système, la version de Steam Upgraded et celle de Millennium (**Paramètres › Mises à jour**), et les étapes pour reproduire le problème.
+
 ## Pour développer
 
-Prérequis : [Millennium](https://github.com/SteamClientHomebrew/Millennium) dans la version de `millennium.lock.json` (3.6.2), [Bun](https://bun.sh/) ou Node.js, et Rust pour l'installeur.
+Prérequis : [Millennium](https://github.com/SteamClientHomebrew/Millennium) dans la version de `millennium.lock.json`, [Bun](https://bun.sh/) ou Node.js, et Rust pour l'installeur.
 
 ```bash
 bun install        # dépendances (et types de Millennium)
@@ -159,4 +173,4 @@ Steam Upgraded est un logiciel libre et gratuit, sous licence [GPL v3 ou ultéri
 
 Les versions publiées jusqu'à la 0.3.1 l'ont été sous licence MIT et le restent.
 
-Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient la fabrication de Millennium pour Mac (son support macOS vient de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey) et nos correctifs, sous licence MIT eux aussi ([texte](millennium/LICENSE-Millennium.md)).
+Steam Upgraded s'appuie sur [Millennium](https://github.com/SteamClientHomebrew/Millennium), Copyright (c) 2026 Project Millennium, licence MIT. Le dossier [`millennium/`](millennium/) contient la fabrication de Millennium pour Mac (son support macOS vient de la [PR #841](https://github.com/SteamClientHomebrew/Millennium/pull/841) par iFleey) et les correctifs qui s'y ajoutent, sous licence MIT eux aussi ([texte](millennium/LICENSE-Millennium.md)).
