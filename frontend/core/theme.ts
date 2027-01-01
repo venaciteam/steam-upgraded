@@ -49,6 +49,8 @@ export function tokens(s: Settings): Record<string, string> {
 		'--sp-busy': '#e0694f',
 		// Succès (notifications du bureau)
 		'--sp-trophy': '#f2c14e',
+		// Alerte (notifications du bureau) : rouge franc, --sp-busy se confond avec l'accent orange
+		'--sp-alert': '#ff5f57',
 		'--sp-deal': '#4fd18b',
 		'--sp-deal-ink': '#06180d',
 		'--sp-glow': s.oledHalo ? `0 0 28px ${accent}66` : 'none',
@@ -448,6 +450,21 @@ body.sp-has-player .sp-root{padding-bottom:110px;}
 .DesktopToastContainer .StandardLogoDimensions:has(> svg){display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:var(--sp-surface2);border:1px solid var(--sp-line);border-radius:10px;}
 .DesktopToastContainer .StandardLogoDimensions > svg{display:block;box-sizing:border-box;width:28px !important;height:28px !important;padding:0 !important;margin:0 !important;color:var(--sp-toast-c);}
 .DesktopToastContainer .DesktopToastPopup:has(.StandardLogoDimensions > svg) .DesktopToastBackground{background:radial-gradient(circle at 38px 50%,var(--sp-toast-c) 0,transparent 56px) !important;}
+/* Batterie faible (manette, ordinateur portable) et espace disque faible : gabarit à part de Steam (pictogramme et texte
+   posés directement dans la carte), écrit en noir pour un fond jaune que notre .Panel efface. Même présentation que « manette
+   connectée » ; batterie presque vide (.ReallyLow, moins de 4 %) en rouge, comme chez Steam. */
+.DesktopToastContainer .DesktopToastPopup:has(.ReallyLow){--sp-toast-c:var(--sp-alert);}
+.DesktopToastContainer .DesktopToastPopup:has(.DesktopLowBattery,.LowBattery,.LowDiskSpace) .DesktopToastBackground{background:radial-gradient(circle at 38px 50%,var(--sp-toast-c) 0,transparent 56px) !important;}
+.DesktopToastContainer :is(.DesktopLowBattery,.LowBattery,.LowDiskSpace){display:flex !important;align-items:center !important;gap:12px !important;padding:0 12px 0 16px !important;color:var(--sp-text) !important;text-transform:none !important;letter-spacing:0 !important;}
+.DesktopToastContainer :is(.DesktopLowBattery,.LowBattery,.LowDiskSpace) > svg{flex:none !important;display:block;box-sizing:border-box;width:44px !important;height:44px !important;margin:0 !important;padding:7px !important;transform:none !important;background:var(--sp-surface2);border:1px solid var(--sp-line);border-radius:10px;color:var(--sp-toast-c);}
+/* Pictogramme de l'ordinateur portable : noirs écrits en dur dans le dessin de Steam */
+.DesktopToastContainer .DesktopLowBattery > svg :is([fill="black"],[fill="#000F18"]){fill:currentColor;}
+.DesktopToastContainer :is(.DesktopLowBattery,.LowBattery,.LowDiskSpace) :is(.Text,.Remaining){font-size:13px !important;line-height:16px !important;font-weight:800 !important;}
+.DesktopToastContainer :is(.DesktopLowBattery,.LowBattery,.LowDiskSpace) .Text{flex:1 1 auto !important;min-width:0;}
+.DesktopToastContainer :is(.DesktopLowBattery,.LowBattery,.LowDiskSpace) .Remaining{flex:none !important;color:var(--sp-toast-c);}
+/* Texte de Steam déjà en capitales (« ESPACE DISQUE FAIBLE ») : ramené à une seule majuscule */
+.DesktopToastContainer .LowDiskSpace .Text{text-transform:lowercase;}
+.DesktopToastContainer .LowDiskSpace .Text::first-letter{text-transform:uppercase;}
 /* Raccourci musique de Steam dans la barre du haut : remplacé par notre lecteur */
 .TitleBarControls > .tool-tip-source:has(> .SoundtrackControls){display:none !important;}
 /* ---------- Composants natifs de Steam (Paramètres intégrés, Propriétés, dialogues) ---------- */
