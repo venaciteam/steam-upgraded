@@ -1,7 +1,7 @@
-/* Installeur Steam Upgraded : mêmes couleurs et formes que le plugin (thème OLED, accent rose, squircle). */
+/* Installeur Steam Upgraded : mêmes couleurs et formes que le plugin (thème OLED, accent orange, squircle). */
 :root{
   --bg:#000000;--surface:#07080a;--surface2:#0f1013;--line:#1f2228;--text:#f2f4f7;--muted:#959ca8;
-  --accent:#ff7ab0;--ink:#0a0d12;--ok:#4fd18b;--danger:#e0694f;
+  --accent:#ff8a3d;--ink:#0a0d12;--ok:#4fd18b;--danger:#ff5f57;
   --font:Manrope,'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
   color-scheme:dark;
 }
